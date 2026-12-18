@@ -15,22 +15,19 @@ import org.spongepowered.asm.mixin.injection.Coerce;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Boden-Items: Animation (Drehung/Schweben), Größe, flaches Liegen. */
+/** Gedroppte Items: Animation (Drehung/Schweben), Größe (nur Darstellung) und flaches Liegen. */
 @Mixin(ItemEntityRenderer.class)
 public abstract class ItemEntityRendererMixin {
 
-	// Drehung/Schweben über die Render-State-Werte steuern (siehe GroundAnimator)
 	@Inject(method = "extractRenderState", at = @At("TAIL"))
 	private void itemtweaks$extract(ItemEntity entity, ItemEntityRenderState state, float partialTick, CallbackInfo ci) {
 		GroundAnimator.apply(state);
 	}
 
-	// Größe: um die gesamte Item-Darstellung eine skalierte Pose legen.
-	// SubmitNodeCollector/CameraRenderState werden per @Coerce als Object erfasst (kein Import nötig).
+	// Größe: nur die Darstellung wird skaliert, Hitbox und Aufsammeln bleiben unverändert.
 	@Inject(method = "submit", at = @At("HEAD"))
 	private void itemtweaks$pre(ItemEntityRenderState state, PoseStack pose, @Coerce Object collector, @Coerce Object camera, CallbackInfo ci) {
-		Config c = Config.get();
-		float s = c.groundEnabled ? c.itemScale : 1f;
+		float s = Config.get().droppedItemScale;
 		pose.pushPose();
 		pose.scale(s, s, s);
 	}
@@ -40,7 +37,6 @@ public abstract class ItemEntityRendererMixin {
 		pose.popPose();
 	}
 
-	// Flach liegen: nach Vanillas Y-Drehung zusätzlich -90° um X (require=0: fällt sonst still weg)
 	@WrapOperation(method = "submit",
 			at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/PoseStack;rotate(Lcom/mojang/math/Axis;F)V"),
 			require = 0)

@@ -36,3 +36,8 @@ java {
 	sourceCompatibility = JavaVersion.VERSION_25
 	targetCompatibility = JavaVersion.VERSION_25
 }
+
+// Dateiname bleibt bewusst gleich, damit der bestehende GitHub-Build ohne Änderung weiterläuft.
+tasks.named('jar') {
+	archiveFileName = 'itemtweaks-1.0.0.jar'
+}

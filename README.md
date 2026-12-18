@@ -1,25 +1,19 @@
-# Item Tweaks (Fabric, Minecraft 26.3)
+# Item Tweaks 1.1.0 (Fabric, Minecraft 26.3)
 
-Client-Mod: Boden-Item-Animation, Drop-Richtung, Drop-Blocker, Texturen-Verwaltung, Item-Größe, GUI (Taste **O**) und HUD.
+Taste **O** öffnet die GUI. Tabs: Items, Blocker, Highlight, Inventar, Texturen, Look.
 
-## Voraussetzungen
-- JDK 25 (z. B. Temurin 25)
-- Gradle 9.6.x (nur einmalig, um den Wrapper zu erzeugen)
+- Items: Boden-Animation, Flach-Modus, Größe gedroppter Items, Mainhand-/Offhand-Größe (Ego-Perspektive)
+- Blocker: Drop-Sperre per Liste (Black-/Whitelist)
+- Highlight: Hintergrundfarbe (RGBA) pro Item-ID oder #Tag im Inventar, global und pro Eintrag schaltbar
+- Inventar: Übersicht links, angepinnte Items rechts (nur Survival-Inventar)
+- Texturen: PNGs in ein Ordner-Ressourcenpaket importieren
+- Look: Farbe, Stil, Deckkraft von GUI und HUD
 
 ## Bauen
-```
-gradle wrapper --gradle-version 9.6.0
-./gradlew build          # Windows: gradlew.bat build
-```
-Fertige Mod: `build/libs/itemtweaks-1.0.0.jar` (NICHT die `-sources.jar`).
-Test im Spiel: `./gradlew runClient`
+Über GitHub Actions (`.github/workflows/build.yml`) oder lokal: `gradle build` (JDK 25, Gradle 9.6).
+Fertige Datei: `build/libs/itemtweaks-1.0.0.jar` (Dateiname bleibt absichtlich gleich; die Mod-Version ist 1.1.0).
 
-## Installieren
-1. Fabric Loader 0.19.5+ für Minecraft 26.3 installieren
-2. Fabric API `0.161.0+26.3` (oder neuer für 26.3) in `.minecraft/mods/`
-3. `itemtweaks-1.0.0.jar` in `.minecraft/mods/`
-
-## Texturen
-Beim ersten Start entsteht `.minecraft/resourcepacks/ItemTweaks-Texturen`.
-Aktiviere es unter Optionen > Ressourcenpakete, importiere PNGs in der GUI (Tab "Texturen")
-und klicke "Neu laden".
+## Fehlersuche
+Jede Feature-Gruppe hat eine eigene Mixin-Config (`itemtweaks.*.mixins.json`, alle mit "required": false).
+Schlägt ein Hook in 26.3 fehl, wird nur dieses Feature übersprungen. Details stehen in `logs/latest.log`
+(Suche nach "itemtweaks" oder "Mixin").

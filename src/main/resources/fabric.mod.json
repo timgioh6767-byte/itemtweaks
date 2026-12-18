@@ -3,14 +3,20 @@
   "id": "itemtweaks",
   "version": "${version}",
   "name": "Item Tweaks",
-  "description": "Boden-Item-Animation, Drop-Richtung, Drop-Blocker, Texturen-Übersicht, Item-Größe und zentrale GUI (Taste O).",
+  "description": "Boden-Items, Item Highlighter, Hand-Größen, Inventory Summary, Drop-Blocker, Texturen und zentrale GUI (Taste O).",
   "authors": ["Du"],
   "license": "MIT",
   "environment": "client",
   "entrypoints": {
     "client": ["dev.itemtweaks.client.ItemTweaksClient"]
   },
-  "mixins": ["itemtweaks.mixins.json"],
+  "mixins": [
+    "itemtweaks.ground.mixins.json",
+    "itemtweaks.blocker.mixins.json",
+    "itemtweaks.hands.mixins.json",
+    "itemtweaks.highlight.mixins.json",
+    "itemtweaks.inventory.mixins.json"
+  ],
   "depends": {
     "fabricloader": ">=0.19.5",
     "minecraft": "~26.3",

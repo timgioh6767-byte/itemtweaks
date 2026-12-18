@@ -24,11 +24,6 @@ public final class Config {
 		public final String label;
 		BobMode(String l) { label = l; }
 	}
-	public enum DropDir {
-		VANILLA("Vanilla"), FORWARD("Vorwärts"), BACKWARD("Rückwärts"), LEFT("Links"), RIGHT("Rechts"), UP("Nach oben"), AT_FEET("Vor die Füße");
-		public final String label;
-		DropDir(String l) { label = l; }
-	}
 	public enum BlockMode {
 		BLACKLIST("Liste = gesperrt"), WHITELIST("Liste = erlaubt");
 		public final String label;
@@ -45,6 +40,16 @@ public final class Config {
 		Corner(String l) { label = l; }
 	}
 
+	/** Ein Eintrag des Item Highlighters. target = Item-ID ("minecraft:diamond") oder Tag ("#minecraft:logs"). */
+	public static final class HighlightEntry {
+		public String target = "minecraft:diamond";
+		public boolean enabled = true;
+		public int r = 255, g = 215, b = 0, a = 110;
+
+		public int argb() { return (a & 255) << 24 | (r & 255) << 16 | (g & 255) << 8 | (b & 255); }
+		public String hex() { return String.format("#%02X%02X%02X%02X", r & 255, g & 255, b & 255, a & 255); }
+	}
+
 	// --- Boden-Items ---
 	public boolean groundEnabled = true;
 	public SpinMode spinMode = SpinMode.VANILLA;
@@ -53,14 +58,25 @@ public final class Config {
 	public float bobSpeed = 1.0f;      // 0 .. 4
 	public boolean flat = false;       // Item liegt flach auf dem Boden
 	public float flatOffset = -0.28f;  // Höhenkorrektur im Flach-Modus
-	public float itemScale = 1.0f;     // 0.25 .. 4
-	public DropDir dropDir = DropDir.VANILLA;
-	public float dropPower = 1.0f;     // 0 .. 4
+	public float droppedItemScale = 1.0f; // Größe gedroppter Items (nur Darstellung, Hitbox bleibt gleich)
+
+	// --- Hand-Items (Ego-Perspektive) ---
+	public float mainHandScale = 1.0f;
+	public float offHandScale = 1.0f;
 
 	// --- Drop-Blocker ---
 	public boolean blockerEnabled = false;
 	public BlockMode blockMode = BlockMode.BLACKLIST;
 	public List<String> blockedItems = new ArrayList<>();
+
+	// --- Item Highlighter ---
+	public boolean highlighterEnabled = true;
+	public List<HighlightEntry> highlights = new ArrayList<>();
+
+	// --- Inventory Summary ---
+	public boolean summaryEnabled = true;
+	public boolean pinnedPanelEnabled = true;
+	public List<String> pinnedItems = new ArrayList<>();
 
 	// --- Look ---
 	public int accentR = 79, accentG = 195, accentB = 247;
@@ -85,7 +101,7 @@ public final class Config {
 		Path p = path();
 		if (!Files.exists(p)) { save(); return; }
 		try (Reader r = Files.newBufferedReader(p)) {
-			Config c = GSON.fromJson(r, Config.class);
+			Config c = GSON.fromJson(r, Config.class); // unbekannte Alt-Felder (z. B. dropDir) werden ignoriert
 			if (c != null) { c.sanitize(); instance = c; }
 		} catch (Exception e) {
 			LOG.error("Konnte Config nicht laden, nutze Defaults", e);
@@ -106,12 +122,16 @@ public final class Config {
 
 	private void sanitize() {
 		if (blockedItems == null) blockedItems = new ArrayList<>();
+		if (pinnedItems == null) pinnedItems = new ArrayList<>();
+		if (highlights == null) highlights = new ArrayList<>();
+		highlights.removeIf(e -> e == null || e.target == null);
 		if (spinMode == null) spinMode = SpinMode.VANILLA;
 		if (bobMode == null) bobMode = BobMode.VANILLA;
-		if (dropDir == null) dropDir = DropDir.VANILLA;
 		if (blockMode == null) blockMode = BlockMode.BLACKLIST;
 		if (style == null) style = Style.MODERN;
 		if (hudCorner == null) hudCorner = Corner.TOP_LEFT;
-		itemScale = Math.max(0.05f, Math.min(8f, itemScale));
+		droppedItemScale = Math.max(0.05f, Math.min(8f, droppedItemScale));
+		mainHandScale = Math.max(0.05f, Math.min(4f, mainHandScale));
+		offHandScale = Math.max(0.05f, Math.min(4f, offHandScale));
 	}
 }

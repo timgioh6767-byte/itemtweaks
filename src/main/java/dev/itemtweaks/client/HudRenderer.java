@@ -20,12 +20,9 @@ public final class HudRenderer {
 
 		List<String> lines = new ArrayList<>();
 		lines.add("Item Tweaks");
-		lines.add(c.groundEnabled
-				? String.format(Locale.ROOT, "Boden: %s | Größe x%.2f", c.spinMode.label, c.itemScale)
-				: "Boden: aus");
-		lines.add(c.blockerEnabled
-				? "Drop-Sperre: AN (" + c.blockedItems.size() + ")"
-				: "Drop-Sperre: aus");
+		lines.add(String.format(Locale.ROOT, "Gedroppt x%.2f | Hand x%.2f / x%.2f", c.droppedItemScale, c.mainHandScale, c.offHandScale));
+		lines.add("Highlighter: " + (c.highlighterEnabled ? "AN (" + c.highlights.size() + ")" : "aus")
+				+ " | Drop-Sperre: " + (c.blockerEnabled ? "AN (" + c.blockedItems.size() + ")" : "aus"));
 
 		int lh = mc.font.lineHeight + 2;
 		int w = 0;
