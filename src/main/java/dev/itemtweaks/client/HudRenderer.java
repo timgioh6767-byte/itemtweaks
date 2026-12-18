@@ -1,0 +1,47 @@
+package dev.itemtweaks.client;
+
+import dev.itemtweaks.config.Config;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+public final class HudRenderer {
+	private HudRenderer() {}
+
+	public static void render(GuiGraphicsExtractor g, DeltaTracker dt) {
+		Config c = Config.get();
+		if (!c.hudEnabled) return;
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.player == null) return;
+
+		List<String> lines = new ArrayList<>();
+		lines.add("Item Tweaks");
+		lines.add(c.groundEnabled
+				? String.format(Locale.ROOT, "Boden: %s | Größe x%.2f", c.spinMode.label, c.itemScale)
+				: "Boden: aus");
+		lines.add(c.blockerEnabled
+				? "Drop-Sperre: AN (" + c.blockedItems.size() + ")"
+				: "Drop-Sperre: aus");
+
+		int lh = mc.font.lineHeight + 2;
+		int w = 0;
+		for (String s : lines) w = Math.max(w, mc.font.width(s));
+		w += 10;
+		int h = lines.size() * lh + 6;
+
+		int sw = mc.getWindow().getGuiScaledWidth();
+		int sh = mc.getWindow().getGuiScaledHeight();
+		int m = 4;
+		int x = (c.hudCorner == Config.Corner.TOP_LEFT || c.hudCorner == Config.Corner.BOTTOM_LEFT) ? m : sw - w - m;
+		int y = (c.hudCorner == Config.Corner.TOP_LEFT || c.hudCorner == Config.Corner.TOP_RIGHT) ? m : sh - h - m;
+
+		Theme.panel(g, x, y, w, h, c.hudOpacity);
+		for (int i = 0; i < lines.size(); i++) {
+			g.text(mc.font, lines.get(i), x + 5, y + 4 + i * lh, i == 0 ? c.accent() : 0xFFFFFFFF, true);
+		}
+	}
+}
