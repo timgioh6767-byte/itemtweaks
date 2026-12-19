@@ -17,7 +17,7 @@ public final class Highlights {
 
 	public static int colorFor(ItemStack stack) {
 		Config c = Config.get();
-		if (!c.highlighterEnabled || stack == null || stack.isEmpty() || c.highlights.isEmpty()) return 0;
+		if (!c.modEnabled || !c.highlighterEnabled || stack == null || stack.isEmpty() || c.highlights.isEmpty()) return 0;
 		String id = null;
 		for (Config.HighlightEntry e : c.highlights) {
 			if (!e.enabled) continue;

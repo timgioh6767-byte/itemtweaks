@@ -1,6 +1,6 @@
-# Item Tweaks 1.3.0 (Fabric, Minecraft 26.3)
+# Item Tweaks 1.4.0 (Fabric, Minecraft 26.3)
 
-Taste **O** öffnet die GUI. Tabs: Items, Blocker, Highlight, Inventar, Look.
+Taste **O** öffnet das Kachel-Menü (Suche oben, globale Aktionen unten). Ein Klick auf eine Karte öffnet die Einstellungen dieser Funktion, **Esc** führt zurück.
 
 - Items: Boden-Animation, Neigung (0-90 Grad bis flach liegend), Billboard (Item schaut zur Kamera),
   Standard-Größe + Pro-Item-Größe/Billboard, Mainhand-/Offhand-Größe (Ego-Perspektive)
@@ -13,7 +13,7 @@ Gedroppte Items: nur die Darstellung wird verändert, Hitbox und Aufsammeln blei
 
 ## Bauen
 GitHub Actions (`.github/workflows/build.yml`) oder lokal `gradle build` (JDK 25, Gradle 9.6).
-Fertige Datei: `build/libs/itemtweaks-1.0.0.jar` (Name bleibt absichtlich gleich; Mod-Version 1.3.0).
+Fertige Datei: `build/libs/itemtweaks-1.0.0.jar` (Name bleibt absichtlich gleich; Mod-Version 1.4.0).
 
 ## Fehlersuche
 Jede Feature-Gruppe hat eine eigene Mixin-Config (`itemtweaks.*.mixins.json`, "required": false).

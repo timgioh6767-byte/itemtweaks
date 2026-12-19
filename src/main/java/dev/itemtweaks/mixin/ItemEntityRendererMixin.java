@@ -40,7 +40,7 @@ public abstract class ItemEntityRendererMixin {
 	@Inject(method = "submit", at = @At("HEAD"))
 	private void itemtweaks$pre(ItemEntityRenderState state, PoseStack pose, @Coerce Object collector, @Coerce Object camera, CallbackInfo ci) {
 		RenderContext.begin(state);
-		float s = Config.get().groundEnabled ? RenderContext.scale() : 1f;
+		float s = Config.get().groundActive() ? RenderContext.scale() : 1f;
 		pose.pushPose();
 		pose.scale(s, s, s);
 	}
@@ -61,7 +61,7 @@ public abstract class ItemEntityRendererMixin {
 			require = 0)
 	private void itemtweaks$orient(PoseStack stack, Axis axis, float angle, Operation<Void> original) {
 		Config c = Config.get();
-		if (!c.groundEnabled) {
+		if (!c.groundActive()) {
 			original.call(stack, axis, angle);
 			return;
 		}

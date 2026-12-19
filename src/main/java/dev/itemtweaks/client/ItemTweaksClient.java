@@ -26,7 +26,7 @@ public class ItemTweaksClient implements ClientModInitializer {
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
 			while (OPEN_KEY.consumeClick()) {
 				if (mc.player != null && mc.gui.screen() == null) {
-					ScreenCompat.open(new ItemTweaksScreen());
+					ScreenCompat.open(new HubScreen());
 				}
 			}
 		});

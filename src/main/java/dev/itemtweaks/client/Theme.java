@@ -159,39 +159,69 @@ public final class Theme {
 		g.fill(cx - 1, cy - 4 + bob, cx, cy - 3 + bob, 0xFFFFFFFF); // Glanzpunkt
 	}
 
-	// ------------------------------------------------------------ Pixel-Icons (7x7) für die Tabs
-	public static void icon(GuiGraphicsExtractor g, int kind, int x, int y, int c) {
-		switch (kind) {
-			case 0 -> { // Items: Raute
-				g.fill(x + 3, y, x + 4, y + 1, c);
-				g.fill(x + 2, y + 1, x + 5, y + 2, c);
-				g.fill(x + 1, y + 2, x + 6, y + 3, c);
-				g.fill(x, y + 3, x + 7, y + 4, c);
-				g.fill(x + 1, y + 4, x + 6, y + 5, c);
-				g.fill(x + 2, y + 5, x + 5, y + 6, c);
-				g.fill(x + 3, y + 6, x + 4, y + 7, c);
-			}
-			case 1 -> { // Blocker: Schloss
-				g.fill(x + 2, y, x + 5, y + 1, c);
-				g.fill(x + 2, y + 1, x + 3, y + 3, c);
-				g.fill(x + 4, y + 1, x + 5, y + 3, c);
-				g.fill(x + 1, y + 3, x + 6, y + 7, c);
-			}
-			case 2 -> { // Highlight: Funkeln
-				g.fill(x + 3, y, x + 4, y + 7, c);
-				g.fill(x, y + 3, x + 7, y + 4, c);
-				g.fill(x + 2, y + 2, x + 5, y + 5, c);
-			}
-			case 3 -> { // Inventar: Raster
-				g.fill(x, y, x + 3, y + 3, c);
-				g.fill(x + 4, y, x + 7, y + 3, c);
-				g.fill(x, y + 4, x + 3, y + 7, c);
-				g.fill(x + 4, y + 4, x + 7, y + 7, c);
-			}
-			default -> { // Look: drei Farbpunkte
-				g.fill(x, y, x + 3, y + 3, 0xFFFF6B6B);
-				g.fill(x + 4, y, x + 7, y + 3, 0xFF6BFF8F);
-				g.fill(x + 2, y + 4, x + 5, y + 7, 0xFF6BA8FF);
+	// ------------------------------------------------------------ Abgerundete Rechtecke
+	private static int[] insets(int r) {
+		int[] in = new int[r];
+		for (int i = 0; i < r; i++) {
+			double dy = r - i - 0.5;
+			double dx = Math.sqrt(Math.max(0, r * r - dy * dy));
+			in[i] = (int) Math.round(r - dx);
+		}
+		return in;
+	}
+
+	public static void roundedFill(GuiGraphicsExtractor g, int x, int y, int w, int h, int r, int color) {
+		r = Math.max(1, Math.min(r, Math.min(w, h) / 2));
+		int[] in = insets(r);
+		for (int i = 0; i < r; i++) {
+			g.fill(x + in[i], y + i, x + w - in[i], y + i + 1, color);
+			g.fill(x + in[i], y + h - 1 - i, x + w - in[i], y + h - i, color);
+		}
+		g.fill(x, y + r, x + w, y + h - r, color);
+	}
+
+	/** 1-px-Rahmen entlang derselben Rundung; jedes Pixel wird nur einmal gezeichnet (Transparenz bleibt sauber). */
+	public static void roundedOutline(GuiGraphicsExtractor g, int x, int y, int w, int h, int r, int color) {
+		r = Math.max(1, Math.min(r, Math.min(w, h) / 2));
+		int[] in = insets(r);
+		g.fill(x + in[0], y, x + w - in[0], y + 1, color);
+		g.fill(x + in[0], y + h - 1, x + w - in[0], y + h, color);
+		for (int i = 1; i < r; i++) {
+			int sw = Math.max(1, in[i - 1] - in[i]);
+			g.fill(x + in[i], y + i, x + in[i] + sw, y + i + 1, color);
+			g.fill(x + w - in[i] - sw, y + i, x + w - in[i], y + i + 1, color);
+			g.fill(x + in[i], y + h - 1 - i, x + in[i] + sw, y + h - i, color);
+			g.fill(x + w - in[i] - sw, y + h - 1 - i, x + w - in[i], y + h - i, color);
+		}
+		g.fill(x, y + r, x + 1, y + h - r, color);
+		g.fill(x + w - 1, y + r, x + w, y + h - r, color);
+	}
+
+	// ------------------------------------------------------------ Pixel-Icons (7x7, beliebig skalierbar)
+	// '#' = Hauptfarbe, r/g/b = feste Farben (Palette)
+	private static final String[][] ICONS = {
+			{"...#...", "..###..", ".#####.", "#######", ".#####.", "..###..", "...#..."},   // Boden-Items: Raute
+			{"#######", "#.....#", "#.###.#", "#.###.#", "#.###.#", "#.....#", "#######"},   // Pro-Item: Größe
+			{"..#.#..", ".#####.", "#######", "#######", ".#####.", ".#####.", "..###.."},   // Hände
+			{"..###..", ".#...#.", ".#...#.", "#######", "###.###", "###.###", "#######"},   // Blocker: Schloss
+			{"#..#..#", ".#.#.#.", "..###..", "#######", "..###..", ".#.#.#.", "#..#..#"},   // Highlight: Funkeln
+			{"###.###", "###.###", "###.###", ".......", "###.###", "###.###", "###.###"},   // Inventar: Raster
+			{"rr...gg", "rr...gg", ".......", "..bbb..", "..bbb..", "..bbb..", "......."},   // Look: Farbpunkte
+	};
+
+	public static void icon(GuiGraphicsExtractor g, int kind, int x, int y, int k, int color) {
+		String[] rows = ICONS[Math.floorMod(kind, ICONS.length)];
+		for (int r = 0; r < rows.length; r++) {
+			String row = rows[r];
+			int c0 = 0;
+			while (c0 < row.length()) {
+				char ch = row.charAt(c0);
+				if (ch == '.') { c0++; continue; }
+				int c1 = c0;
+				while (c1 < row.length() && row.charAt(c1) == ch) c1++;
+				int col = ch == '#' ? color : ch == 'r' ? 0xFFFF6B6B : ch == 'g' ? 0xFF6BFF8F : 0xFF6BA8FF;
+				g.fill(x + c0 * k, y + r * k, x + c1 * k, y + (r + 1) * k, col);
+				c0 = c1;
 			}
 		}
 	}

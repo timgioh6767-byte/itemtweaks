@@ -14,7 +14,7 @@ public final class DropBlocker {
 	/** true = dieses Item darf NICHT gedroppt werden. */
 	public static boolean isBlocked(ItemStack stack) {
 		Config c = Config.get();
-		if (!c.blockerEnabled || stack == null || stack.isEmpty()) return false;
+		if (!c.modEnabled || !c.blockerEnabled || stack == null || stack.isEmpty()) return false;
 		boolean listed = c.blockedItems.contains(idOf(stack));
 		return c.blockMode == Config.BlockMode.BLACKLIST ? listed : !listed;
 	}

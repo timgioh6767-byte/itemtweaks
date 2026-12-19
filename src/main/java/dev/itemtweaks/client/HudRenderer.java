@@ -14,7 +14,7 @@ public final class HudRenderer {
 
 	public static void render(GuiGraphicsExtractor g, DeltaTracker dt) {
 		Config c = Config.get();
-		if (!c.hudEnabled) return;
+		if (!c.modEnabled || !c.hudEnabled) return;
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.player == null) return;
 

@@ -63,6 +63,10 @@ public final class Config {
 		public Billboard billboard = Billboard.INHERIT;
 	}
 
+	// --- Global (untere Leiste im Hauptmenü) ---
+	public boolean modEnabled = true;   // Hauptschalter: aus = Mod wirkt nirgends
+	public float hubScale = 1.0f;       // Kartengröße im Hauptmenü (0.8 .. 1.3)
+
 	// --- Gedroppte Items (Darstellung) ---
 	public boolean groundEnabled = true;
 	public SpinMode spinMode = SpinMode.VANILLA;
@@ -102,6 +106,9 @@ public final class Config {
 	public float hudOpacity = 0.6f;
 
 	public int accent() { return 0xFF000000 | (accentR & 255) << 16 | (accentG & 255) << 8 | (accentB & 255); }
+
+	/** Boden-Tweaks sind nur aktiv, wenn die Mod an ist UND der Boden-Schalter an ist. */
+	public boolean groundActive() { return modEnabled && groundEnabled; }
 
 	// ---------- Pro-Item-Auflösung ----------
 	public ItemOverride findOverride(String id) {
@@ -168,6 +175,7 @@ public final class Config {
 		if (style == null) style = Style.MODERN;
 		if (hudCorner == null) hudCorner = Corner.TOP_LEFT;
 		if (billboard == null || billboard == Billboard.INHERIT) billboard = Billboard.OFF;
+		hubScale = Math.max(0.8f, Math.min(1.3f, hubScale));
 		tiltDegrees = Math.max(0f, Math.min(90f, tiltDegrees));
 		droppedItemScale = Math.max(0.05f, Math.min(8f, droppedItemScale));
 		mainHandScale = Math.max(0.05f, Math.min(4f, mainHandScale));

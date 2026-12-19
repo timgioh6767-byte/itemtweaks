@@ -18,7 +18,7 @@ public final class GroundAnimator {
 
 	public static void apply(ItemEntityRenderState st) {
 		Config c = Config.get();
-		if (!c.groundEnabled) return;
+		if (!c.groundActive()) return;
 
 		float t = st.ageInTicks;
 		float off = st.bobOffset;

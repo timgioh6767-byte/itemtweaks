@@ -37,7 +37,7 @@ public final class InventoryPanels {
 
 	public static void install(Supplier<int[]> geo, Consumer<Button> addWidget, Consumer<Renderable> addRenderable) {
 		Config c = Config.get();
-		if (!c.summaryEnabled && !c.pinnedPanelEnabled) return;
+		if (!c.modEnabled || (!c.summaryEnabled && !c.pinnedPanelEnabled)) return;
 		if (Minecraft.getInstance().player == null) return;
 		new Panels(geo).build(addWidget, addRenderable);
 	}
