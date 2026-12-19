@@ -3,9 +3,10 @@
   "id": "itemtweaks",
   "version": "${version}",
   "name": "Item Tweaks",
-  "description": "Boden-Items, Item Highlighter, Hand-Größen, Inventory Summary, Drop-Blocker, Texturen und zentrale GUI (Taste O).",
+  "description": "Boden-Items mit Pro-Item-Größe und Billboard, Item Highlighter, Hand-Größen, Inventory Summary, Drop-Blocker und zentrale GUI (Taste O).",
   "authors": ["Du"],
   "license": "MIT",
+  "icon": "assets/itemtweaks/icon.png",
   "environment": "client",
   "entrypoints": {
     "client": ["dev.itemtweaks.client.ItemTweaksClient"]

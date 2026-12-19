@@ -17,7 +17,6 @@ public class ItemTweaksClient implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		Config.load();
-		TexturePack.ensure();
 
 		KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "main"));
 		// 26.3: SDL3 -> Tastencodes IMMER über InputConstants.KEY_* holen, nie GLFW-Konstanten.

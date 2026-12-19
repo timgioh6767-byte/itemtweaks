@@ -3,6 +3,6 @@
   "minVersion": "0.8",
   "package": "dev.itemtweaks.mixin",
   "compatibilityLevel": "JAVA_25",
-  "client": ["ItemEntityRendererMixin"],
+  "client": ["ItemEntityRenderStateMixin", "ItemEntityRendererMixin"],
   "injectors": { "defaultRequire": 1 }
 }
