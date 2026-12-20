@@ -24,6 +24,7 @@ import java.util.Map;
 public class HubScreen extends Screen {
 	private static final float[] SCALES = {0.8f, 0.9f, 1.0f, 1.1f, 1.2f, 1.3f};
 	private static final int TOP_H = 34, BOTTOM_H = 48;
+	private static final List<Page> CARDS = Page.cards();
 
 	private String query = "";
 	private int scrollRow = 0;
@@ -70,7 +71,7 @@ public class HubScreen extends Screen {
 		addRenderableWidget(search);
 
 		// 3) Karten = unsichtbare Buttons
-		for (Page p : Page.values()) {
+		for (Page p : CARDS) {
 			Button b = Button.builder(Component.empty(), x -> ScreenCompat.open(new SettingsScreen(this, p)))
 					.bounds(0, 0, cardW, cardH).build();
 			b.setAlpha(0f);
@@ -160,7 +161,7 @@ public class HubScreen extends Screen {
 		visibleRows = Math.max(1, (availH + gap) / (cardH + gap));
 		gridW = cols * cardW + (cols - 1) * gap;
 		gx = (this.width - gridW) / 2;
-		int rowsNeeded = (Page.values().length + cols - 1) / cols;
+		int rowsNeeded = (CARDS.size() + cols - 1) / cols;
 		int shownRows = Math.min(visibleRows, rowsNeeded);
 		int gridH = shownRows * cardH + (shownRows - 1) * gap;
 		gy = TOP_H + 8 + Math.max(0, (availH - gridH) / 2);
@@ -170,7 +171,7 @@ public class HubScreen extends Screen {
 	private List<Page> filtered() {
 		String q = query.trim().toLowerCase(Locale.ROOT);
 		List<Page> out = new ArrayList<>();
-		for (Page p : Page.values()) {
+		for (Page p : CARDS) {
 			if (q.isEmpty()
 					|| p.flatTitle().toLowerCase(Locale.ROOT).contains(q)
 					|| p.desc.toLowerCase(Locale.ROOT).contains(q)
@@ -207,17 +208,18 @@ public class HubScreen extends Screen {
 		Theme.gem(g, 22, 17, acc, now);
 		g.text(this.font, "ITEM", 36, 13, Theme.TXT, true);
 		g.text(this.font, "TWEAKS", 36 + this.font.width("ITEM "), 13, acc, true);
-		String count = shown.size() + "/" + Page.values().length;
+		String count = shown.size() + "/" + CARDS.size();
 		g.text(this.font, count, this.width - 14 - this.font.width(count), 13, Theme.DIM, false);
 
 		// Karten positionieren + zeichnen
 		hoverPage = null;
-		for (Page p : Page.values()) cardButtons.get(p).visible = false;
+		for (Page p : CARDS) cardButtons.get(p).visible = false;
 		for (int i = 0; i < shown.size(); i++) {
 			int row = i / cols, col = i % cols;
 			if (row < scrollRow || row >= scrollRow + visibleRows) continue;
 			Page p = shown.get(i);
-			int x = gx + col * (cardW + gap);
+			int inRow = Math.min(cols, shown.size() - row * cols);
+			int x = gx + (cols - inRow) * (cardW + gap) / 2 + col * (cardW + gap);
 			int y = gy + (row - scrollRow) * (cardH + gap);
 			Button b = cardButtons.get(p);
 			b.setX(x);
@@ -251,9 +253,9 @@ public class HubScreen extends Screen {
 
 		// Statuszeile (unten, mittig)
 		int active = 0;
-		for (Page p : Page.values()) if (p.active(c)) active++;
+		for (Page p : CARDS) if (p.active(c)) active++;
 		String status = (c.modEnabled ? "Mod aktiv" : "Mod AUS")
-				+ "  -  " + active + "/" + Page.values().length + " Funktionen aktiv"
+				+ "  -  " + active + "/" + CARDS.size() + " Funktionen aktiv"
 				+ (hoverPage != null ? "  -  Klick: " + hoverPage.flatTitle() + " öffnen" : "");
 		g.text(this.font, fit(status, this.width - 20), (this.width - this.font.width(fit(status, this.width - 20))) / 2,
 				this.height - 14, c.modEnabled ? Theme.DIM : 0xFFFF7777, false);
@@ -270,18 +272,18 @@ public class HubScreen extends Screen {
 		Theme.roundedOutline(g, x, y, cardW, cardH, r, Theme.alpha(Theme.mix(0xFFFFFF, acc, h), Math.round(0x38 + 0x90 * h)));
 		g.fill(x + r, y + 1, x + cardW - r, y + 2, 0x14FFFFFF); // feiner Glanz oben
 
-		// Icon oben (hebt sich beim Hover leicht an)
-		int k = cardW >= 96 ? 3 : 2;
-		int iconPx = 7 * k;
-		int iy = y + Math.max(8, Math.round(cardH * 0.16f)) - Math.round(2 * h);
-		int iconColor = Theme.mix(Theme.mix(acc, 0xFFFFFF, 0.25f), 0xFFFFFF, h);
-		Theme.icon(g, p.icon(), x + (cardW - iconPx) / 2, iy, k, iconColor);
-
-		// Überschrift (mehrzeilig, zentriert)
-		int ty = iy + iconPx + 8;
+		// Icon + Überschrift als eine Gruppe, vertikal und horizontal zentriert; Icon nur in ganzen Schritten skaliert
+		int k = cardW >= 135 ? 3 : (cardW >= 84 ? 2 : 1);
+		int iconPx = Theme.ICON_SIZE * k;
+		String[] lines = p.title.split("\n");
 		int lineH = this.font.lineHeight + 1;
+		int groupH = iconPx + 8 + lines.length * lineH;
+		int iy = y + Math.max(6, (cardH - groupH) / 2) - Math.round(2 * h);
+		int iconColor = Theme.mix(Theme.mix(acc, 0xFFFFFF, 0.12f), 0xFFFFFF, h * 0.5f);
+		Theme.icon(g, p.icon(), x + (cardW - iconPx) / 2, iy, k, iconColor);
+		int ty = iy + iconPx + 8;
 		int txt = Theme.mix(Theme.TXT, 0xFFFFFF, h);
-		for (String line : p.title.split("\n")) {
+		for (String line : lines) {
 			g.text(this.font, line, x + (cardW - this.font.width(line)) / 2, ty, txt, false);
 			ty += lineH;
 		}

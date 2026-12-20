@@ -197,20 +197,137 @@ public final class Theme {
 		g.fill(x + w - 1, y + r, x + w, y + h - r, color);
 	}
 
-	// ------------------------------------------------------------ Pixel-Icons (7x7, beliebig skalierbar)
-	// '#' = Hauptfarbe, r/g/b = feste Farben (Palette)
+	// ------------------------------------------------------------ Pixel-Icons (16x16, ganzzahlig skaliert)
+	// Einheitlicher Stil: dunkle Kontur (o), Licht (1), Grundton (2), Schatten (3), Glanz (w).
+	// Feste Farben: r g b y (Palette), k (dunkel). Skalierung nur in ganzen Schritten = überall scharf.
+	public static final int ICON_SIZE = 16;
+
 	private static final String[][] ICONS = {
-			{"...#...", "..###..", ".#####.", "#######", ".#####.", "..###..", "...#..."},   // Boden-Items: Raute
-			{"#######", "#.....#", "#.###.#", "#.###.#", "#.###.#", "#.....#", "#######"},   // Pro-Item: Größe
-			{"..#.#..", ".#####.", "#######", "#######", ".#####.", ".#####.", "..###.."},   // Hände
-			{"..###..", ".#...#.", ".#...#.", "#######", "###.###", "###.###", "#######"},   // Blocker: Schloss
-			{"#..#..#", ".#.#.#.", "..###..", "#######", "..###..", ".#.#.#.", "#..#..#"},   // Highlight: Funkeln
-			{"###.###", "###.###", "###.###", ".......", "###.###", "###.###", "###.###"},   // Inventar: Raster
-			{"rr...gg", "rr...gg", ".......", "..bbb..", "..bbb..", "..bbb..", "......."},   // Look: Farbpunkte
+			// Boden-Items: Edelstein
+			{"...oooooooooo...",
+			 "..oo11111111oo..",
+			 "..o2111111113o..",
+			 ".oo221ww11133oo.",
+			 "oo2221w1111333oo",
+			 "o22221111113333o",
+			 "o22222111133333o",
+			 "oo222211113333oo",
+			 ".oo2221111333oo.",
+			 "..oo22111133oo..",
+			 "...oo221133oo...",
+			 "....o221133o....",
+			 "....oo2113oo....",
+			 ".....oo23oo.....",
+			 "......oooo......",
+			 "................"},
+			// Größen: Doppelpfeil
+			{"................",
+			 "................",
+			 ".........ooo....",
+			 "...ooo...o1oo...",
+			 "..oo1o...o11oo..",
+			 ".oo11o...o111oo.",
+			 "oo111ooooo1111oo",
+			 "o11111111111111o",
+			 "o33332222233333o",
+			 "oo333ooooo3333oo",
+			 ".oo33o...o333oo.",
+			 "..oo3o...o33oo..",
+			 "...ooo...o3oo...",
+			 ".........ooo....",
+			 "................",
+			 "................"},
+			// Blocker: Schloss
+			{"....oooooooo....",
+			 "...oo333333oo...",
+			 "...o33333333o...",
+			 "...o33oooo33o...",
+			 "...o33o..o33o...",
+			 "...o33o..o33o...",
+			 "..oo33oooo33oo..",
+			 "..o1111111111o..",
+			 "..o1222k22233o..",
+			 "..o122kkk2233o..",
+			 "..o122kkk2233o..",
+			 "..o122kkk2233o..",
+			 "..o1222kk2233o..",
+			 "..o1222kk2233o..",
+			 "..o1222222233o..",
+			 "..oooooooooooo.."},
+			// Highlighter: Funkeln
+			{"................",
+			 "......ooo..ooo..",
+			 "......o2o.oo1oo.",
+			 ".....oo2o.o1w1o.",
+			 ".....o22oooo1oo.",
+			 "....oo212ooooo..",
+			 "..ooo21122ooo...",
+			 ".oo2211ww222oo..",
+			 ".o22111ww1122o..",
+			 ".ooo2211222ooo..",
+			 "..oooo212ooo....",
+			 ".oo1oo212o......",
+			 ".o1w1o22oo......",
+			 ".oo1ooo2o.......",
+			 "..ooo.ooo.......",
+			 "................"},
+			// Inventar: Truhe
+			{"................",
+			 ".oooooooooooooo.",
+			 "oo113311113311oo",
+			 "o11133111133111o",
+			 "o11133111133111o",
+			 "o111331yy133111o",
+			 "o333333wy333333o",
+			 "o222332yy233333o",
+			 "o222332yy233333o",
+			 "o222332yy233333o",
+			 "o22233222233333o",
+			 "o22233222233333o",
+			 "o22233222233333o",
+			 "o22233222233333o",
+			 "o22233222233333o",
+			 "oooooooooooooooo"},
+			// Look: Palette
+			{"................",
+			 "....ooooooo.....",
+			 "..ooo11112ooo...",
+			 ".oo11gg12222oo..",
+			 "oo111gg22bb22oo.",
+			 "o11111222bb222o.",
+			 "o1111222222222o.",
+			 "o11rr222222222o.",
+			 "o12rr222222223o.",
+			 "o2222222222233o.",
+			 "o22222222ooo33o.",
+			 "oo2yy2222o.o3oo.",
+			 ".ooyy2222ooooo..",
+			 "..oo2222333o....",
+			 "...ooooooooo....",
+			 "................"},
 	};
 
+	private static int iconColor(char ch, int light, int main, int dark, int edge) {
+		return switch (ch) {
+			case '1' -> light;
+			case '2' -> main;
+			case '3' -> dark;
+			case 'o' -> edge;
+			case 'w' -> 0xFFFFFFFF;
+			case 'r' -> 0xFFFF6B6B;
+			case 'g' -> 0xFF6BFF8F;
+			case 'b' -> 0xFF6BA8FF;
+			case 'y' -> 0xFFFFD66B;
+			default -> 0xFF1A1D24; // 'k'
+		};
+	}
+
+	/** Zeichnet Icon {@code kind} mit Größe 16*k Pixel; {@code color} ist der Grundton. */
 	public static void icon(GuiGraphicsExtractor g, int kind, int x, int y, int k, int color) {
 		String[] rows = ICONS[Math.floorMod(kind, ICONS.length)];
+		int light = mix(color, 0xFFFFFF, 0.38f);
+		int dark = mix(color, 0x000000, 0.38f);
+		int edge = mix(color, 0x000000, 0.72f);
 		for (int r = 0; r < rows.length; r++) {
 			String row = rows[r];
 			int c0 = 0;
@@ -219,8 +336,7 @@ public final class Theme {
 				if (ch == '.') { c0++; continue; }
 				int c1 = c0;
 				while (c1 < row.length() && row.charAt(c1) == ch) c1++;
-				int col = ch == '#' ? color : ch == 'r' ? 0xFFFF6B6B : ch == 'g' ? 0xFF6BFF8F : 0xFF6BA8FF;
-				g.fill(x + c0 * k, y + r * k, x + c1 * k, y + (r + 1) * k, col);
+				g.fill(x + c0 * k, y + r * k, x + c1 * k, y + (r + 1) * k, iconColor(ch, light, color, dark, edge));
 				c0 = c1;
 			}
 		}

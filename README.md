@@ -1,19 +1,17 @@
-# Item Tweaks 1.4.0 (Fabric, Minecraft 26.3)
+# Item Tweaks 1.5.0 (Fabric, Minecraft 26.3)
 
 Taste **O** öffnet das Kachel-Menü (Suche oben, globale Aktionen unten). Ein Klick auf eine Karte öffnet die Einstellungen dieser Funktion, **Esc** führt zurück.
 
-- Items: Boden-Animation, Neigung (0-90 Grad bis flach liegend), Billboard (Item schaut zur Kamera),
-  Standard-Größe + Pro-Item-Größe/Billboard, Mainhand-/Offhand-Größe (Ego-Perspektive)
-- Blocker: Drop-Sperre per Liste (Black-/Whitelist)
-- Highlight: Hintergrundfarbe (RGBA) pro Item-ID oder #Tag im Inventar
-- Inventar: Übersicht links, angepinnte Items rechts (nur Survival-Inventar)
-- Look: Farbe, Stil, Deckkraft von GUI und HUD
-
-Gedroppte Items: nur die Darstellung wird verändert, Hitbox und Aufsammeln bleiben unberührt.
+- **Boden-Items:** Drehen, Schweben (jeweils Tempo, 0 = aus) und Liegen (Neigung bis flach)
+- **Item-Größen:** gedroppte Items, Mainhand, Offhand; Ausnahmen für einzelne Items
+- **Drop-Blocker:** Items sperren oder nur bestimmte erlauben
+- **Item Highlighter:** Slot-Hintergrundfarbe pro Item/Tag, Farbfelder + Deckkraft
+- **Inventar-Übersicht:** Übersicht links, angepinnte Items rechts
+- **Look & HUD:** Akzentfarbe, Stil, Deckkraft, HUD
 
 ## Bauen
 GitHub Actions (`.github/workflows/build.yml`) oder lokal `gradle build` (JDK 25, Gradle 9.6).
-Fertige Datei: `build/libs/itemtweaks-1.0.0.jar` (Name bleibt absichtlich gleich; Mod-Version 1.4.0).
+Fertige Datei: `build/libs/itemtweaks-1.0.0.jar` (Name bleibt absichtlich gleich; Mod-Version 1.5.0).
 
 ## Fehlersuche
 Jede Feature-Gruppe hat eine eigene Mixin-Config (`itemtweaks.*.mixins.json`, "required": false).

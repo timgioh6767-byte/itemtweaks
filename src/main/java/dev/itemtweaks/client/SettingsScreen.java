@@ -14,6 +14,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -21,33 +22,42 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 
 /**
- * Einstellungsseite für genau eine Funktion (eine Karte des Hauptmenüs).
- * ESC bzw. "Zurück"/"Fertig" öffnet das Hauptmenü wieder (dasselbe Objekt: Suche und Scroll bleiben erhalten).
+ * Einstellungsseite für genau eine Funktion. Jede Seite folgt demselben Aufbau:
+ * Kopfzeile (Zurück, Titel) / Karten mit klaren Titeln / Fußzeile (Zurücksetzen, Status, Fertig).
+ * ESC bzw. "Zurück"/"Fertig" öffnet die übergeordnete Seite (Hauptmenü oder "Item-Größen").
  */
 public class SettingsScreen extends Screen {
 	private static final int ROW = 24;
-	private static final int[][] PALETTE = {
+	private static final int[][] PALETTE_ACCENT = {
 			{79, 195, 247}, {102, 187, 106}, {255, 112, 67}, {171, 71, 188}, {255, 213, 79}, {236, 64, 122}, {255, 255, 255}
 	};
-	private static final Config.Billboard[] GLOBAL_BILLBOARD = {Config.Billboard.OFF, Config.Billboard.YAW, Config.Billboard.FULL};
-	private static final Config.Billboard[] ITEM_BILLBOARD = Config.Billboard.values();
-	private static final int LIST_PER_PAGE = 4; // Blocker, Angepinnt, Pro-Item
-	private static final int HL_PER_PAGE = 3;   // Highlighter
+	private static final int[][] PALETTE_HL = {
+			{255, 215, 0}, {255, 85, 85}, {255, 170, 0}, {85, 255, 85}, {85, 255, 255},
+			{85, 120, 255}, {170, 85, 255}, {255, 85, 200}, {255, 255, 255}, {0, 0, 0}
+	};
+	private static final int LIST_PER_PAGE = 4;  // Blocker, Angepinnt, Einzelne Items
+	private static final int HL_PER_PAGE = 2;    // Highlighter
+	private static final Function<Float, String> SCALE = v -> String.format(Locale.ROOT, "x%.2f", v);
 
 	private final Screen parent;
 	private final Page page;
 
 	private int listPage = 0;
-	private int paletteIdx = 0;
 	private int selectedHl = -1;
+	private boolean showRgb = false;
 	private String status = "";
-	private String itemFieldText = "";
-	private String hlFieldText = "";
 	private String lastStatus = "";
 	private long statusAt = 0;
+	private long resetArmedAt = 0;
+	private String itemFieldText = "";
+	private String hlFieldText = "";
+	private Button resetBtn;
+	private IntSupplier swatchCurrent = () -> 0;
+	private final List<int[]> swatchRects = new ArrayList<>(); // x, y, size, rgb
 	private final Map<String, ItemStack> iconCache = new HashMap<>();
 
 	private int px, py, pw, ph, cx, cw, colW, y0;
@@ -61,7 +71,7 @@ public class SettingsScreen extends Screen {
 	@Override
 	public boolean isPauseScreen() { return false; }
 
-	/** ESC, "Zurück" und "Fertig": speichern und zurück ins Karten-Menü. */
+	/** ESC, "Zurück" und "Fertig": speichern und zur übergeordneten Seite zurück. */
 	@Override
 	public void onClose() {
 		Config.save();
@@ -86,8 +96,9 @@ public class SettingsScreen extends Screen {
 		colW = (cw - 8) / 2;
 		y0 = py + 46;
 		iconCache.clear();
+		swatchRects.clear();
 
-		this.addRenderableOnly((g, mx, my, dt) -> drawPanel(g));
+		this.addRenderableOnly((g, mx, my, dt) -> drawPanel(g, mx, my));
 
 		addRenderableWidget(Button.builder(Component.literal("<  Zurück"), b -> onClose())
 				.bounds(cx, py + 5, 70, 20).build());
@@ -95,40 +106,76 @@ public class SettingsScreen extends Screen {
 		Config c = Config.get();
 		switch (page) {
 			case GROUND -> buildGround(c);
+			case SIZES -> buildSizes(c);
 			case OVERRIDES -> buildOverrides(c);
-			case HANDS -> buildHands(c);
 			case BLOCKER -> buildBlocker(c);
 			case HIGHLIGHT -> buildHighlight(c);
 			case INVENTORY -> buildInventory(c);
 			case LOOK -> buildLook(c);
 		}
 
+		// Fußzeile: Zurücksetzen (nur diese Kategorie, mit Bestätigung) und Fertig
+		resetBtn = Button.builder(Component.literal("Zurücksetzen"), b -> {
+			long now = Theme.ms();
+			if (resetArmedAt != 0 && now - resetArmedAt < 3000) {
+				resetPage();
+				resetArmedAt = 0;
+				selectedHl = -1;
+				listPage = 0;
+				status = "Zurückgesetzt";
+				rebuildWidgets();
+			} else {
+				resetArmedAt = now;
+				b.setMessage(Component.literal("Sicher?"));
+			}
+		}).bounds(cx, py + ph - 26, 100, 20).build();
+		addRenderableWidget(resetBtn);
 		addRenderableWidget(Button.builder(Component.literal("Fertig"), b -> onClose())
-				.bounds(cx + cw - 110, py + ph - 26, 110, 20).build());
+				.bounds(cx + cw - 100, py + ph - 26, 100, 20).build());
 	}
 
-	// ================================================================== GROUND
+	/** Setzt nur die Werte dieser Seite auf die Standardwerte zurück. */
+	private void resetPage() {
+		Config c = Config.get();
+		Config d = new Config();
+		switch (page) {
+			case GROUND -> { c.groundEnabled = d.groundEnabled; c.spinSpeed = d.spinSpeed; c.bobSpeed = d.bobSpeed; c.tiltDegrees = d.tiltDegrees; }
+			case SIZES -> { c.droppedItemScale = d.droppedItemScale; c.mainHandScale = d.mainHandScale; c.offHandScale = d.offHandScale; c.itemOverrides.clear(); }
+			case OVERRIDES -> c.itemOverrides.clear();
+			case BLOCKER -> { c.blockerEnabled = d.blockerEnabled; c.blockMode = d.blockMode; c.blockedItems.clear(); }
+			case HIGHLIGHT -> { c.highlighterEnabled = d.highlighterEnabled; c.highlights.clear(); }
+			case INVENTORY -> { c.summaryEnabled = d.summaryEnabled; c.pinnedPanelEnabled = d.pinnedPanelEnabled; c.pinnedItems.clear(); }
+			case LOOK -> {
+				c.accentR = d.accentR; c.accentG = d.accentG; c.accentB = d.accentB;
+				c.style = d.style; c.guiOpacity = d.guiOpacity;
+				c.hudEnabled = d.hudEnabled; c.hudCorner = d.hudCorner; c.hudOpacity = d.hudOpacity;
+			}
+		}
+	}
+
+	// ================================================================== BODEN-ITEMS
 	private void buildGround(Config c) {
 		int lx = cx, rx = cx + colW + 8;
 		toggle(lx, y0, colW, "Boden-Tweaks", () -> c.groundEnabled, v -> c.groundEnabled = v);
-		cycle(lx, y0 + ROW, colW, "Drehung", Config.SpinMode.values(), () -> c.spinMode, v -> c.spinMode = v, e -> e.label);
-		slider(lx, y0 + ROW * 2, colW, "Dreh-Tempo", -4f, 4f, c.spinSpeed, v -> c.spinSpeed = v, "%.2f");
-		cycle(lx, y0 + ROW * 3, colW, "Schweben", Config.BobMode.values(), () -> c.bobMode, v -> c.bobMode = v, e -> e.label);
-		slider(lx, y0 + ROW * 4, colW, "Schwebe-Tempo", 0f, 4f, c.bobSpeed, v -> c.bobSpeed = v, "%.2f");
-		slider(lx, y0 + ROW * 5, colW, "Neigung (Liegen)", 0f, 90f, c.tiltDegrees, v -> c.tiltDegrees = v, "%.0f Grad");
+		slider(lx, y0 + ROW, colW, "Drehen", 0f, 4f, 0.1f, c.spinSpeed, v -> c.spinSpeed = v,
+				v -> v <= 0.01f ? "steht" : String.format(Locale.ROOT, "x%.1f", v));
+		slider(lx, y0 + ROW * 2, colW, "Schweben", 0f, 4f, 0.1f, c.bobSpeed, v -> c.bobSpeed = v,
+				v -> v <= 0.01f ? "aus" : String.format(Locale.ROOT, "x%.1f", v));
 
-		slider(rx, y0, colW, "Standard-Größe", 0.25f, 4f, c.droppedItemScale, v -> c.droppedItemScale = v, "x%.2f");
-		slider(rx, y0 + ROW, colW, "Liege-Höhe", -0.6f, 0.4f, c.lieOffset, v -> c.lieOffset = v, "%.2f");
-		cycle(rx, y0 + ROW * 2, colW, "Zum Spieler", GLOBAL_BILLBOARD, () -> c.billboard, v -> c.billboard = v, e -> e.label);
+		slider(rx, y0, colW, "Liegen", 0f, 90f, 5f, c.tiltDegrees, v -> c.tiltDegrees = v,
+				v -> v <= 0.5f ? "stehend" : v >= 89.5f ? "flach" : String.format(Locale.ROOT, "%.0f Grad", v));
 	}
 
-	// ================================================================== HANDS
-	private void buildHands(Config c) {
-		slider(cx, y0, cw, "Mainhand: Größe", 0.25f, 3f, c.mainHandScale, v -> c.mainHandScale = v, "x%.2f");
-		slider(cx, y0 + ROW, cw, "Offhand: Größe", 0.25f, 3f, c.offHandScale, v -> c.offHandScale = v, "x%.2f");
+	// ================================================================== ITEM-GRÖSSEN
+	private void buildSizes(Config c) {
+		slider(cx, y0, cw, "Gedroppte Items", 0.25f, 4f, 0.05f, c.droppedItemScale, v -> c.droppedItemScale = v, SCALE);
+		slider(cx, y0 + ROW, cw, "Mainhand (Ego-Ansicht)", 0.25f, 3f, 0.05f, c.mainHandScale, v -> c.mainHandScale = v, SCALE);
+		slider(cx, y0 + ROW * 2, cw, "Offhand (Ego-Ansicht)", 0.25f, 3f, 0.05f, c.offHandScale, v -> c.offHandScale = v, SCALE);
+		addRenderableWidget(Button.builder(Component.literal("Einzelne Items anpassen (" + c.itemOverrides.size() + ")  >"),
+				b -> ScreenCompat.open(new SettingsScreen(this, Page.OVERRIDES))).bounds(cx, y0 + 104, cw, 20).build());
 	}
 
-	// ================================================================== OVERRIDES
+	// ================================================================== EINZELNE ITEMS (Unterseite)
 	private void buildOverrides(Config c) {
 		int lx = cx, rx = cx + colW + 8;
 		addRenderableWidget(Button.builder(Component.literal("Item in Hand hinzufügen"), b -> {
@@ -138,38 +185,21 @@ public class SettingsScreen extends Screen {
 			if (s.isEmpty()) { status = "Deine Hand ist leer"; return; }
 			addOverride(DropBlocker.idOf(s));
 		}).bounds(lx, y0, colW, 20).build());
-
-		EditBox box = new EditBox(this.font, rx, y0, colW - 24, 20, Component.literal("Item-ID"));
-		box.setMaxLength(100);
-		box.setHint(Component.literal("minecraft:diamond"));
-		box.setValue(itemFieldText);
-		box.setResponder(s -> itemFieldText = s);
-		addRenderableWidget(box);
-		addRenderableWidget(Button.builder(Component.literal("+"), b -> {
-			Identifier id = Identifier.tryParse(itemFieldText.trim().toLowerCase(Locale.ROOT));
-			if (id == null || !BuiltInRegistries.ITEM.containsKey(id)) { status = "Unbekannte Item-ID"; return; }
-			itemFieldText = "";
-			addOverride(id.toString());
-		}).bounds(rx + colW - 20, y0, 20, 20).build());
+		idField(rx, y0, colW, true, id -> addOverride(id));
 
 		List<ItemOverride> list = c.itemOverrides;
 		int pages = Math.max(1, (list.size() + LIST_PER_PAGE - 1) / LIST_PER_PAGE);
 		listPage = Math.min(listPage, pages - 1);
-		int xs = cx + cw - 200;
+		int sx = cx + 160, sw = cw - 160 - 26;
 		for (int i = 0; i < LIST_PER_PAGE; i++) {
 			int idx = listPage * LIST_PER_PAGE + i;
 			if (idx >= list.size()) break;
 			final int fi = idx;
 			ItemOverride o = list.get(idx);
 			int ry = y0 + 38 + i * 22;
-			slider(xs, ry, 110, "", 0.1f, 4f, o.scale, v -> o.scale = v, "x%.2f");
-			addRenderableWidget(Button.builder(Component.literal(o.billboard.label), b -> {
-				int cur = Arrays.asList(ITEM_BILLBOARD).indexOf(o.billboard);
-				o.billboard = ITEM_BILLBOARD[(cur + 1) % ITEM_BILLBOARD.length];
-				b.setMessage(Component.literal(o.billboard.label));
-			}).bounds(xs + 114, ry, 62, 20).build());
+			slider(sx, ry, sw, "", 0.1f, 4f, 0.05f, o.scale, v -> o.scale = v, SCALE);
 			addRenderableWidget(Button.builder(Component.literal("X"), b -> { list.remove(fi); rebuildWidgets(); })
-					.bounds(xs + 180, ry, 20, 20).build());
+					.bounds(cx + cw - 20, ry, 20, 20).build());
 		}
 		pageButtons(y0 + 38 + LIST_PER_PAGE * 22 + 4, pages, cx);
 	}
@@ -181,11 +211,11 @@ public class SettingsScreen extends Screen {
 		o.id = id;
 		c.itemOverrides.add(o);
 		listPage = (c.itemOverrides.size() - 1) / LIST_PER_PAGE;
-		status = "Hinzugefügt: " + id;
+		status = "Hinzugefügt: " + shortId(id);
 		rebuildWidgets();
 	}
 
-	// ================================================================== BLOCKER / INVENTORY
+	// ================================================================== BLOCKER / INVENTAR
 	private void buildBlocker(Config c) {
 		int lx = cx, rx = cx + colW + 8;
 		toggle(lx, y0, colW, "Drop-Blocker", () -> c.blockerEnabled, v -> c.blockerEnabled = v);
@@ -200,7 +230,7 @@ public class SettingsScreen extends Screen {
 		buildIdList(c.pinnedItems, y0 + ROW);
 	}
 
-	/** Gemeinsame Item-Listenverwaltung (Blocker und Angepinnt); Zeilen ab y0 + 62. */
+	/** Gemeinsame Item-Liste: [Item in Hand] [ID eingeben +] und darunter die Einträge mit X. */
 	private void buildIdList(List<String> list, int rowY) {
 		int lx = cx, rx = cx + colW + 8;
 		addRenderableWidget(Button.builder(Component.literal("Item in Hand hinzufügen"), b -> {
@@ -210,19 +240,7 @@ public class SettingsScreen extends Screen {
 			if (s.isEmpty()) { status = "Deine Hand ist leer"; return; }
 			addId(list, DropBlocker.idOf(s));
 		}).bounds(lx, rowY, colW, 20).build());
-
-		EditBox box = new EditBox(this.font, rx, rowY, colW - 24, 20, Component.literal("Item-ID"));
-		box.setMaxLength(100);
-		box.setHint(Component.literal("minecraft:diamond"));
-		box.setValue(itemFieldText);
-		box.setResponder(s -> itemFieldText = s);
-		addRenderableWidget(box);
-		addRenderableWidget(Button.builder(Component.literal("+"), b -> {
-			Identifier id = Identifier.tryParse(itemFieldText.trim().toLowerCase(Locale.ROOT));
-			if (id == null || !BuiltInRegistries.ITEM.containsKey(id)) { status = "Unbekannte Item-ID"; return; }
-			itemFieldText = "";
-			addId(list, id.toString());
-		}).bounds(rx + colW - 20, rowY, 20, 20).build());
+		idField(rx, rowY, colW, false, id -> addId(list, id));
 
 		int pages = Math.max(1, (list.size() + LIST_PER_PAGE - 1) / LIST_PER_PAGE);
 		listPage = Math.min(listPage, pages - 1);
@@ -238,8 +256,24 @@ public class SettingsScreen extends Screen {
 
 	private void addId(List<String> list, String id) {
 		if (!list.contains(id)) list.add(id);
-		status = "Hinzugefügt: " + id;
+		status = "Hinzugefügt: " + shortId(id);
 		rebuildWidgets();
+	}
+
+	/** Eingabefeld für eine Item-ID mit "+"-Knopf. */
+	private void idField(int x, int y, int w, boolean forOverrides, Consumer<String> onAdd) {
+		EditBox box = new EditBox(this.font, x, y, w - 24, 20, Component.literal("Item-ID"));
+		box.setMaxLength(100);
+		box.setHint(Component.literal("ID, z. B. minecraft:diamond"));
+		box.setValue(itemFieldText);
+		box.setResponder(s -> itemFieldText = s);
+		addRenderableWidget(box);
+		addRenderableWidget(Button.builder(Component.literal("+"), b -> {
+			Identifier id = Identifier.tryParse(itemFieldText.trim().toLowerCase(Locale.ROOT));
+			if (id == null || !BuiltInRegistries.ITEM.containsKey(id)) { status = "Unbekannte Item-ID"; return; }
+			itemFieldText = "";
+			onAdd.accept(id.toString());
+		}).bounds(x + w - 20, y, 20, 20).build());
 	}
 
 	// ================================================================== HIGHLIGHT
@@ -256,7 +290,7 @@ public class SettingsScreen extends Screen {
 
 		EditBox box = new EditBox(this.font, cx, y0 + ROW, cw - 24, 20, Component.literal("Item-ID oder Tag"));
 		box.setMaxLength(100);
-		box.setHint(Component.literal("minecraft:diamond  oder  #minecraft:logs"));
+		box.setHint(Component.literal("ID oder #Tag, z. B. #minecraft:logs"));
 		box.setValue(hlFieldText);
 		box.setResponder(s -> hlFieldText = s);
 		addRenderableWidget(box);
@@ -275,6 +309,7 @@ public class SettingsScreen extends Screen {
 			}
 		}).bounds(cx + cw - 20, y0 + ROW, 20, 20).build());
 
+		// Liste: Zeile anklicken = bearbeiten; rechts AN/AUS und X
 		List<HighlightEntry> list = c.highlights;
 		int pages = Math.max(1, (list.size() + HL_PER_PAGE - 1) / HL_PER_PAGE);
 		listPage = Math.min(listPage, pages - 1);
@@ -284,27 +319,38 @@ public class SettingsScreen extends Screen {
 			final int fi = idx;
 			HighlightEntry e = list.get(idx);
 			int ry = y0 + 58 + i * 20;
+			Button sel = Button.builder(Component.empty(), b -> { selectedHl = fi; rebuildWidgets(); })
+					.bounds(cx, ry, cw - 70, 18).build();
+			sel.setAlpha(0f);
+			addRenderableWidget(sel);
 			addRenderableWidget(Button.builder(Component.literal(e.enabled ? "AN" : "AUS"), b -> {
 				e.enabled = !e.enabled;
 				b.setMessage(Component.literal(e.enabled ? "AN" : "AUS"));
-			}).bounds(cx + cw - 104, ry, 38, 18).build());
-			addRenderableWidget(Button.builder(Component.literal("Farbe"), b -> { selectedHl = fi; rebuildWidgets(); })
-					.bounds(cx + cw - 64, ry, 40, 18).build());
+			}).bounds(cx + cw - 66, ry, 40, 18).build());
 			addRenderableWidget(Button.builder(Component.literal("X"), b -> {
 				list.remove(fi);
 				selectedHl = -1;
 				rebuildWidgets();
-			}).bounds(cx + cw - 20, ry, 20, 18).build());
+			}).bounds(cx + cw - 22, ry, 22, 18).build());
 		}
-		pageButtons(y0 + 124, pages, cx);
+		pageButtons(y0 + 102, pages, cx);
 
+		// Editor für den gewählten Eintrag: Farbfelder + Deckkraft (+ optional RGB)
 		if (selectedHl >= 0 && selectedHl < list.size()) {
 			HighlightEntry e = list.get(selectedHl);
-			int ey = y0 + 148;
-			slider(lx, ey, colW, "Rot", 0, 255, e.r, v -> e.r = Math.round(v), "%.0f");
-			slider(rx, ey, colW, "Grün", 0, 255, e.g, v -> e.g = Math.round(v), "%.0f");
-			slider(lx, ey + 22, colW, "Blau", 0, 255, e.b, v -> e.b = Math.round(v), "%.0f");
-			slider(rx, ey + 22, colW, "Deckkraft (Alpha)", 0, 255, e.a, v -> e.a = Math.round(v), "%.0f");
+			swatchCurrent = () -> (e.r << 16) | (e.g << 8) | e.b;
+			swatches(cx, y0 + 128, 14, 3, PALETTE_HL, p -> { e.r = p[0]; e.g = p[1]; e.b = p[2]; });
+			slider(lx, y0 + 150, colW, "Deckkraft", 0, 255, 5f, e.a, v -> e.a = Math.round(v), v -> Math.round(v * 100f / 255f) + " %");
+			addRenderableWidget(Button.builder(Component.literal("Eigene Farbe: " + (showRgb ? "AN" : "AUS")), b -> {
+				showRgb = !showRgb;
+				rebuildWidgets();
+			}).bounds(rx, y0 + 150, colW, 20).build());
+			if (showRgb) {
+				int w3 = (cw - 8) / 3;
+				slider(cx, y0 + 174, w3, "R", 0, 255, 1f, e.r, v -> e.r = Math.round(v), v -> String.valueOf(Math.round(v)));
+				slider(cx + w3 + 4, y0 + 174, w3, "G", 0, 255, 1f, e.g, v -> e.g = Math.round(v), v -> String.valueOf(Math.round(v)));
+				slider(cx + (w3 + 4) * 2, y0 + 174, w3, "B", 0, 255, 1f, e.b, v -> e.b = Math.round(v), v -> String.valueOf(Math.round(v)));
+			}
 		} else {
 			selectedHl = -1;
 		}
@@ -320,91 +366,120 @@ public class SettingsScreen extends Screen {
 		list.add(e);
 		selectedHl = list.size() - 1;
 		listPage = selectedHl / HL_PER_PAGE;
-		status = "Hinzugefügt: " + target;
+		status = "Hinzugefügt: " + shortId(target);
 		rebuildWidgets();
 	}
 
 	// ================================================================== LOOK
 	private void buildLook(Config c) {
 		int lx = cx, rx = cx + colW + 8;
-		slider(lx, y0, colW, "Rot", 0, 255, c.accentR, v -> c.accentR = Math.round(v), "%.0f");
-		slider(lx, y0 + ROW, colW, "Grün", 0, 255, c.accentG, v -> c.accentG = Math.round(v), "%.0f");
-		slider(lx, y0 + ROW * 2, colW, "Blau", 0, 255, c.accentB, v -> c.accentB = Math.round(v), "%.0f");
-		addRenderableWidget(Button.builder(Component.literal("Farb-Preset"), b -> {
-			int[] p = PALETTE[paletteIdx++ % PALETTE.length];
-			c.accentR = p[0]; c.accentG = p[1]; c.accentB = p[2];
-			rebuildWidgets();
-		}).bounds(lx, y0 + ROW * 3, colW, 20).build());
+		int size = Math.max(12, Math.min(20, (colW - 6 * 4) / 7));
+		swatchCurrent = () -> (c.accentR << 16) | (c.accentG << 8) | c.accentB;
+		swatches(lx, y0, size, 4, PALETTE_ACCENT, p -> { c.accentR = p[0]; c.accentG = p[1]; c.accentB = p[2]; });
+		slider(lx, y0 + 28, colW, "Rot", 0, 255, 1f, c.accentR, v -> c.accentR = Math.round(v), v -> String.valueOf(Math.round(v)));
+		slider(lx, y0 + 52, colW, "Grün", 0, 255, 1f, c.accentG, v -> c.accentG = Math.round(v), v -> String.valueOf(Math.round(v)));
+		slider(lx, y0 + 76, colW, "Blau", 0, 255, 1f, c.accentB, v -> c.accentB = Math.round(v), v -> String.valueOf(Math.round(v)));
 
 		cycle(rx, y0, colW, "Stil", Config.Style.values(), () -> c.style, v -> c.style = v, e -> e.label);
-		slider(rx, y0 + ROW, colW, "GUI-Deckkraft", 0.05f, 1f, c.guiOpacity, v -> c.guiOpacity = v, "%.2f");
+		slider(rx, y0 + ROW, colW, "GUI-Deckkraft", 0.05f, 1f, 0.05f, c.guiOpacity, v -> c.guiOpacity = v, v -> Math.round(v * 100) + " %");
 		toggle(rx, y0 + ROW * 2, colW, "HUD anzeigen", () -> c.hudEnabled, v -> c.hudEnabled = v);
 		cycle(rx, y0 + ROW * 3, colW, "HUD-Ecke", Config.Corner.values(), () -> c.hudCorner, v -> c.hudCorner = v, e -> e.label);
-		slider(rx, y0 + ROW * 4, colW, "HUD-Deckkraft", 0f, 1f, c.hudOpacity, v -> c.hudOpacity = v, "%.2f");
+		slider(rx, y0 + ROW * 4, colW, "HUD-Deckkraft", 0f, 1f, 0.05f, c.hudOpacity, v -> c.hudOpacity = v, v -> Math.round(v * 100) + " %");
+	}
+
+	/** Reihe anklickbarer Farbfelder (unsichtbare Buttons; gezeichnet wird in drawPanel). */
+	private void swatches(int x, int y, int size, int gap, int[][] pal, Consumer<int[]> pick) {
+		for (int i = 0; i < pal.length; i++) {
+			final int[] col = pal[i];
+			int sx = x + i * (size + gap);
+			Button b = Button.builder(Component.empty(), bt -> { pick.accept(col); rebuildWidgets(); })
+					.bounds(sx, y, size, size).build();
+			b.setAlpha(0f);
+			addRenderableWidget(b);
+			swatchRects.add(new int[] {sx, y, size, (col[0] << 16) | (col[1] << 8) | col[2]});
+		}
 	}
 
 	// ================================================================== Zeichnen
-	private void drawPanel(GuiGraphicsExtractor g) {
+	private void drawPanel(GuiGraphicsExtractor g, int mx, int my) {
 		Config c = Config.get();
 		long now = Theme.ms();
 		int acc = c.accent();
 
 		Theme.panel(g, px, py, pw, ph, c.guiOpacity);
 
-		// Header: Zurück-Button links, Icon + Titel, kleines Logo rechts
+		// Kopfzeile: Zurück-Button links, Icon + Titel, kleines Logo rechts
 		Theme.gradientV(g, px + 2, py + 2, pw - 4, 26, Theme.alpha(acc, 0x24), Theme.alpha(acc, 0x00));
-		Theme.icon(g, page.icon(), cx + 80, py + 8, 2, acc);
-		g.text(this.font, page.flatTitle(), cx + 100, py + 11, Theme.TXT, true);
+		Theme.icon(g, page.icon(), cx + 80, py + 6, 1, acc);
+		g.text(this.font, page.flatTitle(), cx + 102, py + 11, Theme.TXT, true);
 		Theme.gem(g, px + pw - 16, py + 15, acc, now);
 		g.fill(px + 8, py + 28, px + pw - 8, py + 29, Theme.alpha(acc, 0x50));
 		Theme.shimmer(g, px + 8, py + 28, pw - 16, 1);
 
-		drawContent(g, c);
+		drawContent(g, c, mx, my);
+		drawSwatches(g, c, mx, my);
 
-		// Footer: Trennlinie, Status (blendet aus) bzw. Hinweis
+		// Fußzeile
+		if (resetArmedAt != 0 && now - resetArmedAt >= 3000) {
+			resetArmedAt = 0;
+			if (resetBtn != null) resetBtn.setMessage(Component.literal("Zurücksetzen"));
+		}
 		g.fill(px + 8, py + ph - 30, px + pw - 8, py + ph - 29, Theme.alpha(acc, 0x30));
 		if (!status.equals(lastStatus)) { lastStatus = status; statusAt = now; }
 		long age = now - statusAt;
-		int footW = cw - 110 - 8;
+		int footX = cx + 108;
+		int footW = cw - 108 - 108;
 		if (!status.isEmpty() && age < 4500) {
 			int a = age < 3500 ? 255 : (int) (255 * (4500 - age) / 1000.0);
-			g.text(this.font, fit(status, footW), cx, py + ph - 20, Theme.alpha(acc, a), false);
+			g.text(this.font, fit(status, footW), footX, py + ph - 20, Theme.alpha(acc, a), false);
 		} else {
-			g.text(this.font, "Esc = zurück zum Menü", cx, py + ph - 20, Theme.DIM, false);
+			g.text(this.font, fit("Esc = zurück", footW), footX, py + ph - 20, Theme.DIM, false);
 		}
 	}
 
-	private void drawContent(GuiGraphicsExtractor g, Config c) {
+	private void drawSwatches(GuiGraphicsExtractor g, Config c, int mx, int my) {
+		int acc = c.accent();
+		int cur = swatchCurrent.getAsInt();
+		for (int[] s : swatchRects) {
+			boolean hover = mx >= s[0] && mx < s[0] + s[2] && my >= s[1] && my < s[1] + s[2];
+			boolean sel = (s[3] & 0xFFFFFF) == (cur & 0xFFFFFF);
+			int border = sel ? acc : (hover ? 0xFFFFFFFF : 0x66FFFFFF);
+			g.fill(s[0] - 1, s[1] - 1, s[0] + s[2] + 1, s[1] + s[2] + 1, border);
+			g.fill(s[0], s[1], s[0] + s[2], s[1] + s[2], 0xFF000000 | s[3]);
+		}
+	}
+
+	private void drawContent(GuiGraphicsExtractor g, Config c, int mx, int my) {
 		int lx = cx, rx = cx + colW + 8;
 		switch (page) {
 			case GROUND -> {
-				Theme.card(g, lx - 3, y0 - 14, colW + 6, 157, "ANIMATION");
-				Theme.card(g, rx - 3, y0 - 14, colW + 6, 85, "GRÖSSE & AUSRICHTUNG");
-				g.text(this.font, "Nur Optik am Boden:", rx, y0 + 80, Theme.DIM, false);
-				g.text(this.font, "Hitbox & Aufheben bleiben.", rx, y0 + 91, Theme.DIM, false);
+				Theme.card(g, lx - 3, y0 - 14, colW + 6, 85, "ANIMATION");
+				Theme.card(g, rx - 3, y0 - 14, colW + 6, 37, "AUSRICHTUNG");
+				g.text(this.font, "0 = stehend wie Vanilla,", rx, y0 + 30, Theme.DIM, false);
+				g.text(this.font, "90 = flach auf dem Boden.", rx, y0 + 41, Theme.DIM, false);
+				g.text(this.font, "Tempo x1.0 = wie Vanilla. Nur Optik: Hitbox und Aufheben bleiben.", cx, y0 + 80, Theme.DIM, false);
 			}
-			case HANDS -> {
-				Theme.card(g, cx - 3, y0 - 14, cw + 6, 61, "HÄNDE (EGO-ANSICHT)");
-				g.text(this.font, "Wirkt nur in der Ego-Perspektive. Hinweis: 1.00 = Original.", cx, y0 + 52, Theme.DIM, false);
+			case SIZES -> {
+				Theme.card(g, cx - 3, y0 - 14, cw + 6, 85, "GRÖSSEN");
+				Theme.card(g, cx - 3, y0 + 90, cw + 6, 37, "AUSNAHMEN");
+				g.text(this.font, "x1.00 = Original. Gedroppt: nur Optik, Hitbox bleibt gleich.", cx, y0 + 134, Theme.DIM, false);
+				g.text(this.font, "Hand-Größen wirken nur in der Ego-Ansicht.", cx, y0 + 145, Theme.DIM, false);
 			}
 			case OVERRIDES -> {
-				Theme.card(g, cx - 3, y0 + 24, cw + 6, 105, "ITEM");
-				int xs = cx + cw - 200;
-				g.text(this.font, "GRÖSSE", xs + 2, y0 + 27, Theme.DIM, false);
-				g.text(this.font, "BILLBOARD", xs + 116, y0 + 27, Theme.DIM, false);
+				Theme.card(g, cx - 3, y0 + 24, cw + 6, 105, "EINZELNE ITEMS (" + c.itemOverrides.size() + ")");
 				drawOverrideRows(g, c);
 			}
 			case BLOCKER -> {
-				Theme.card(g, cx - 3, y0 + 48, cw + 6, 105, "SPERRLISTE (" + c.blockedItems.size() + ")");
+				Theme.card(g, cx - 3, y0 + 48, cw + 6, 105, (c.blockMode == Config.BlockMode.BLACKLIST ? "GESPERRT" : "ERLAUBT") + " (" + c.blockedItems.size() + ")");
 				drawIdRows(g, c.blockedItems);
 			}
 			case INVENTORY -> {
 				Theme.card(g, cx - 3, y0 + 48, cw + 6, 105, "ANGEPINNT (" + c.pinnedItems.size() + ")");
 				drawIdRows(g, c.pinnedItems);
 			}
-			case HIGHLIGHT -> drawHighlightContent(g, c);
+			case HIGHLIGHT -> drawHighlightContent(g, c, mx, my);
 			case LOOK -> {
-				Theme.card(g, lx - 3, y0 - 14, colW + 6, 109, "AKZENT");
+				Theme.card(g, lx - 3, y0 - 14, colW + 6, 113, "AKZENTFARBE");
 				Theme.card(g, rx - 3, y0 - 14, colW + 6, 133, "STIL & HUD");
 				Theme.panel(g, lx, y0 + 104, colW, 34, c.hudOpacity);
 				g.text(this.font, "Vorschau", lx + 5, y0 + 109, c.accent(), true);
@@ -415,17 +490,16 @@ public class SettingsScreen extends Screen {
 
 	private void drawOverrideRows(GuiGraphicsExtractor g, Config c) {
 		List<ItemOverride> list = c.itemOverrides;
-		int labelW = cw - 204 - 20;
 		for (int i = 0; i < LIST_PER_PAGE; i++) {
 			int idx = listPage * LIST_PER_PAGE + i;
 			if (idx >= list.size()) break;
 			String id = list.get(idx).id;
 			int ry = y0 + 38 + i * 22;
-			if (i % 2 == 0) g.fill(cx, ry - 1, cx + cw - 204, ry + 21, 0x0CFFFFFF);
+			if (i % 2 == 0) g.fill(cx, ry - 1, cx + cw, ry + 21, 0x0CFFFFFF);
 			drawIcon(g, id, cx + 2, ry + 2);
-			g.text(this.font, fit(shortId(id), labelW), cx + 22, ry + 6, Theme.TXT, false);
+			g.text(this.font, fit(shortId(id), 160 - 26 - 6), cx + 22, ry + 6, Theme.TXT, false);
 		}
-		if (list.isEmpty()) g.text(this.font, "Noch leer - ID eingeben oder Item in die Hand nehmen.", cx + 4, y0 + 44, Theme.DIM, false);
+		if (list.isEmpty()) g.text(this.font, "Noch leer - Item in die Hand nehmen oder ID eingeben.", cx + 4, y0 + 44, Theme.DIM, false);
 	}
 
 	private void drawIdRows(GuiGraphicsExtractor g, List<String> list) {
@@ -441,35 +515,39 @@ public class SettingsScreen extends Screen {
 		if (list.isEmpty()) g.text(this.font, "Noch leer - Item in die Hand nehmen oder ID eingeben.", cx + 4, y0 + 66, Theme.DIM, false);
 	}
 
-	private void drawHighlightContent(GuiGraphicsExtractor g, Config c) {
+	private void drawHighlightContent(GuiGraphicsExtractor g, Config c, int mx, int my) {
 		List<HighlightEntry> list = c.highlights;
 		int acc = c.accent();
-		Theme.card(g, cx - 3, y0 + 46, cw + 6, 75, "EINTRÄGE (" + list.size() + ")");
+		Theme.card(g, cx - 3, y0 + 46, cw + 6, 53, "EINTRÄGE (" + list.size() + ")");
 		for (int i = 0; i < HL_PER_PAGE; i++) {
 			int idx = listPage * HL_PER_PAGE + i;
 			if (idx >= list.size()) break;
 			HighlightEntry e = list.get(idx);
 			int ry = y0 + 58 + i * 20;
-			if (i % 2 == 0) g.fill(cx, ry, cx + cw - 108, ry + 18, 0x0CFFFFFF);
+			boolean hover = mx >= cx && mx < cx + cw - 70 && my >= ry && my < ry + 18;
+			if (idx == selectedHl) g.fill(cx, ry, cx + cw - 70, ry + 18, Theme.alpha(acc, 0x28));
+			else if (hover) g.fill(cx, ry, cx + cw - 70, ry + 18, 0x14FFFFFF);
 			if (idx == selectedHl) g.fill(cx, ry, cx + 2, ry + 18, acc);
 			g.fill(cx + 4, ry + 2, cx + 18, ry + 16, 0xFFFFFFFF);
 			g.fill(cx + 5, ry + 3, cx + 17, ry + 15, 0xFF000000);
 			g.fill(cx + 5, ry + 3, cx + 17, ry + 15, e.argb());
 			int tx = cx + 24;
 			if (!e.target.startsWith("#")) { drawIcon(g, e.target, cx + 22, ry + 1); tx = cx + 42; }
-			g.text(this.font, fit(e.target, cx + cw - 112 - tx), tx, ry + 5, e.enabled ? Theme.TXT : Theme.OFF, false);
+			g.text(this.font, fit(shortId(e.target), cx + cw - 74 - tx), tx, ry + 5, e.enabled ? Theme.TXT : Theme.OFF, false);
 		}
 		if (list.isEmpty()) g.text(this.font, "Noch leer - ID oder #Tag eingeben oder Item in die Hand nehmen.", cx + 4, y0 + 66, Theme.DIM, false);
 
 		if (selectedHl >= 0 && selectedHl < list.size()) {
 			HighlightEntry e = list.get(selectedHl);
-			g.text(this.font, fit(e.target + "  " + e.hex(), cw - 52 - 80), cx + 52, y0 + 130, acc, false);
-			int sx = cx + cw - 20, sy = y0 + 124;
-			g.text(this.font, "Vorschau", sx - 52, y0 + 130, Theme.DIM, false);
+			g.text(this.font, fit("Farbe: " + shortId(e.target) + "  " + e.hex(), cw - 52 - 80), cx + 52, y0 + 108, acc, false);
+			int sx = cx + cw - 20, sy = y0 + 102;
+			g.text(this.font, "Vorschau", sx - 52, y0 + 108, Theme.DIM, false);
 			g.fill(sx, sy, sx + 18, sy + 18, 0xFF373737);
 			g.fill(sx + 1, sy + 1, sx + 17, sy + 17, 0xFF8B8B8B);
 			g.fill(sx + 1, sy + 1, sx + 17, sy + 17, e.argb());
 			if (!e.target.startsWith("#")) drawIcon(g, e.target, sx + 1, sy + 1);
+		} else if (!list.isEmpty()) {
+			g.text(this.font, "Eintrag anklicken, um die Farbe zu ändern.", cx + 52, y0 + 108, Theme.DIM, false);
 		}
 	}
 
@@ -524,28 +602,35 @@ public class SettingsScreen extends Screen {
 		}).bounds(x, y, w, 20).build());
 	}
 
-	private void slider(int x, int y, int w, String label, float min, float max, float cur, Consumer<Float> set, String fmt) {
-		addRenderableWidget(new Slider(x, y, w, 20, label, min, max, cur, set, fmt));
+	/** Slider mit direkter Wertanzeige; rastet in {@code step}-Schritten ein (so ist z. B. exakt 1.00 erreichbar). */
+	private void slider(int x, int y, int w, String label, float min, float max, float step, float cur,
+						Consumer<Float> set, Function<Float, String> display) {
+		addRenderableWidget(new Slider(x, y, w, 20, label, min, max, step, cur, set, display));
 	}
 
 	private static class Slider extends AbstractSliderButton {
 		private final String label;
-		private final float min, max;
+		private final float min, max, step;
 		private final Consumer<Float> set;
-		private final String fmt;
+		private final Function<Float, String> display;
 
-		Slider(int x, int y, int w, int h, String label, float min, float max, float cur, Consumer<Float> set, String fmt) {
+		Slider(int x, int y, int w, int h, String label, float min, float max, float step, float cur,
+			   Consumer<Float> set, Function<Float, String> display) {
 			super(x, y, w, h, Component.empty(), (Math.max(min, Math.min(max, cur)) - min) / (max - min));
-			this.label = label; this.min = min; this.max = max; this.set = set; this.fmt = fmt;
+			this.label = label; this.min = min; this.max = max; this.step = step; this.set = set; this.display = display;
 			updateMessage();
 		}
 
-		private float val() { return (float) (min + (max - min) * this.value); }
+		private float val() {
+			float v = (float) (min + (max - min) * this.value);
+			if (step > 0f) v = Math.round(v / step) * step;
+			return Math.max(min, Math.min(max, v));
+		}
 
 		@Override
 		protected void updateMessage() {
-			if (label == null) return;
-			String v = String.format(Locale.ROOT, fmt, val());
+			if (label == null || display == null) return;
+			String v = display.apply(val());
 			setMessage(Component.literal(label.isEmpty() ? v : label + ": " + v));
 		}
 

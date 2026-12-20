@@ -14,24 +14,8 @@ import java.util.List;
 
 /** Alle Einstellungen; wird als config/itemtweaks.json gespeichert. */
 public final class Config {
-	public enum SpinMode {
-		VANILLA("Vanilla"), CUSTOM("Eigene Geschw."), STATIC_RANDOM("Statisch (zufällig)"), STATIC_ALIGNED("Statisch (gerade)");
-		public final String label;
-		SpinMode(String l) { label = l; }
-	}
-	public enum BobMode {
-		VANILLA("Vanilla"), CUSTOM("Eigene Geschw."), OFF("Aus");
-		public final String label;
-		BobMode(String l) { label = l; }
-	}
-	/** INHERIT gilt nur für Pro-Item-Einträge ("globale Einstellung verwenden"). */
-	public enum Billboard {
-		INHERIT("Std."), OFF("Aus"), YAW("Seitlich"), FULL("Voll");
-		public final String label;
-		Billboard(String l) { label = l; }
-	}
 	public enum BlockMode {
-		BLACKLIST("Liste = gesperrt"), WHITELIST("Liste = erlaubt");
+		BLACKLIST("Diese sperren"), WHITELIST("Nur diese erlauben");
 		public final String label;
 		BlockMode(String l) { label = l; }
 	}
@@ -56,31 +40,26 @@ public final class Config {
 		public String hex() { return String.format("#%02X%02X%02X%02X", r & 255, g & 255, b & 255, a & 255); }
 	}
 
-	/** Eigene Einstellungen für ein bestimmtes gedropptes Item (nach Registry-ID). */
+	/** Eigene Größe für ein bestimmtes gedropptes Item (nach Registry-ID). */
 	public static final class ItemOverride {
 		public String id = "minecraft:stone";
 		public float scale = 1.0f;
-		public Billboard billboard = Billboard.INHERIT;
 	}
 
 	// --- Global (untere Leiste im Hauptmenü) ---
 	public boolean modEnabled = true;   // Hauptschalter: aus = Mod wirkt nirgends
 	public float hubScale = 1.0f;       // Kartengröße im Hauptmenü (0.8 .. 1.3)
 
-	// --- Gedroppte Items (Darstellung) ---
+	// --- Boden-Items ---
 	public boolean groundEnabled = true;
-	public SpinMode spinMode = SpinMode.VANILLA;
-	public float spinSpeed = 1.0f;     // -4 .. 4
-	public BobMode bobMode = BobMode.VANILLA;
-	public float bobSpeed = 1.0f;      // 0 .. 4
-	public float tiltDegrees = 0f;     // 0 = stehend wie Vanilla, 90 = flach liegend
-	public float lieOffset = -0.28f;   // Höhenkorrektur beim Liegen (wird mit der Neigung skaliert)
-	public Billboard billboard = Billboard.OFF; // global: OFF / YAW (seitlich) / FULL (Yaw + Pitch)
-	public float droppedItemScale = 1.0f;       // Standardgröße für Items ohne eigenen Eintrag
-	public List<ItemOverride> itemOverrides = new ArrayList<>();
+	public float spinSpeed = 1.0f;      // 0 = steht still, 1 = wie Vanilla, bis 4
+	public float bobSpeed = 1.0f;       // 0 = schwebt nicht, 1 = wie Vanilla, bis 4
+	public float tiltDegrees = 0f;      // 0 = stehend wie Vanilla, 90 = flach liegend
 
-	// --- Hand-Items (Ego-Perspektive) ---
-	public float mainHandScale = 1.0f;
+	// --- Größen ---
+	public float droppedItemScale = 1.0f;          // Standard für gedroppte Items (nur Darstellung)
+	public List<ItemOverride> itemOverrides = new ArrayList<>();
+	public float mainHandScale = 1.0f;             // Ego-Ansicht
 	public float offHandScale = 1.0f;
 
 	// --- Drop-Blocker ---
@@ -92,7 +71,7 @@ public final class Config {
 	public boolean highlighterEnabled = true;
 	public List<HighlightEntry> highlights = new ArrayList<>();
 
-	// --- Inventory Summary ---
+	// --- Inventar-Übersicht ---
 	public boolean summaryEnabled = true;
 	public boolean pinnedPanelEnabled = true;
 	public List<String> pinnedItems = new ArrayList<>();
@@ -110,7 +89,6 @@ public final class Config {
 	/** Boden-Tweaks sind nur aktiv, wenn die Mod an ist UND der Boden-Schalter an ist. */
 	public boolean groundActive() { return modEnabled && groundEnabled; }
 
-	// ---------- Pro-Item-Auflösung ----------
 	public ItemOverride findOverride(String id) {
 		for (ItemOverride o : itemOverrides) if (o.id.equals(id)) return o;
 		return null;
@@ -119,11 +97,6 @@ public final class Config {
 	public float scaleFor(String id) {
 		ItemOverride o = findOverride(id);
 		return o != null ? o.scale : droppedItemScale;
-	}
-
-	public Billboard billboardFor(String id) {
-		ItemOverride o = findOverride(id);
-		return (o != null && o.billboard != Billboard.INHERIT) ? o.billboard : billboard;
 	}
 
 	// ---------------------------------------------------------------
@@ -165,17 +138,13 @@ public final class Config {
 		if (itemOverrides == null) itemOverrides = new ArrayList<>();
 		highlights.removeIf(e -> e == null || e.target == null);
 		itemOverrides.removeIf(o -> o == null || o.id == null);
-		for (ItemOverride o : itemOverrides) {
-			if (o.billboard == null) o.billboard = Billboard.INHERIT;
-			o.scale = Math.max(0.05f, Math.min(8f, o.scale));
-		}
-		if (spinMode == null) spinMode = SpinMode.VANILLA;
-		if (bobMode == null) bobMode = BobMode.VANILLA;
+		for (ItemOverride o : itemOverrides) o.scale = Math.max(0.05f, Math.min(8f, o.scale));
 		if (blockMode == null) blockMode = BlockMode.BLACKLIST;
 		if (style == null) style = Style.MODERN;
 		if (hudCorner == null) hudCorner = Corner.TOP_LEFT;
-		if (billboard == null || billboard == Billboard.INHERIT) billboard = Billboard.OFF;
 		hubScale = Math.max(0.8f, Math.min(1.3f, hubScale));
+		spinSpeed = Math.max(0f, Math.min(4f, spinSpeed));
+		bobSpeed = Math.max(0f, Math.min(4f, bobSpeed));
 		tiltDegrees = Math.max(0f, Math.min(90f, tiltDegrees));
 		droppedItemScale = Math.max(0.05f, Math.min(8f, droppedItemScale));
 		mainHandScale = Math.max(0.05f, Math.min(4f, mainHandScale));

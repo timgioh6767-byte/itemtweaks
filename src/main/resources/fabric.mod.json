@@ -3,7 +3,7 @@
   "id": "itemtweaks",
   "version": "${version}",
   "name": "Item Tweaks",
-  "description": "Boden-Items mit Pro-Item-Größe und Billboard, Item Highlighter, Hand-Größen, Inventory Summary, Drop-Blocker und zentrale GUI (Taste O).",
+  "description": "Boden-Items (Drehen, Schweben, Liegen), Item-Größen, Item Highlighter, Inventar-Übersicht, Drop-Blocker und Kachel-Menü (Taste O).",
   "authors": ["Du"],
   "license": "MIT",
   "icon": "assets/itemtweaks/icon.png",
