@@ -13,6 +13,7 @@ import net.minecraft.resources.Identifier;
 public class ItemTweaksClient implements ClientModInitializer {
 	public static final String MOD_ID = "itemtweaks";
 	public static KeyMapping OPEN_KEY;
+	public static KeyMapping SORT_KEY;
 
 	@Override
 	public void onInitializeClient() {
@@ -23,7 +24,13 @@ public class ItemTweaksClient implements ClientModInitializer {
 		OPEN_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping(
 				"key.itemtweaks.open_gui", InputConstants.Type.KEYBOARD, InputConstants.KEY_O, category));
 
+		// Optionaler Sortier-Keybind: standardmäßig nicht belegt (Optionen > Steuerung > Tasten)
+		SORT_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+				"key.itemtweaks.sort", InputConstants.Type.KEYBOARD, -1, category));
+
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+			InventorySorter.tick();
+			while (SORT_KEY.consumeClick()) InventorySorter.start();
 			while (OPEN_KEY.consumeClick()) {
 				if (mc.player != null && mc.gui.screen() == null) {
 					ScreenCompat.open(new HubScreen());

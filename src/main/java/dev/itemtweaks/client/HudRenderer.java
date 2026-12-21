@@ -14,9 +14,18 @@ public final class HudRenderer {
 
 	public static void render(GuiGraphicsExtractor g, DeltaTracker dt) {
 		Config c = Config.get();
-		if (!c.modEnabled || !c.hudEnabled) return;
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.player == null) return;
+
+		// Kurze Statusmeldung der Inventar-Sortierung (mittig oben), auch wenn das HUD aus ist
+		String toast = InventorySorter.status();
+		if (toast != null) {
+			int tw = mc.font.width(toast) + 12;
+			int tx = (mc.getWindow().getGuiScaledWidth() - tw) / 2;
+			Theme.panel(g, tx, 6, tw, 16, 0.8f);
+			g.text(mc.font, toast, tx + 6, 10, Theme.TXT, true);
+		}
+		if (!c.modEnabled || !c.hudEnabled) return;
 
 		List<String> lines = new ArrayList<>();
 		lines.add("Item Tweaks");

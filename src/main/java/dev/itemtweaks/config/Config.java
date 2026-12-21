@@ -10,6 +10,7 @@ import java.io.Reader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /** Alle Einstellungen; wird als config/itemtweaks.json gespeichert. */
@@ -18,6 +19,12 @@ public final class Config {
 		BLACKLIST("Diese sperren"), WHITELIST("Nur diese erlauben");
 		public final String label;
 		BlockMode(String l) { label = l; }
+	}
+	/** Welche gedroppten Items am Boden gezeichnet werden. */
+	public enum GroundFilter {
+		OFF("Alle zeigen"), HIDE_LISTED("Diese ausblenden"), SHOW_ONLY_LISTED("Nur diese zeigen");
+		public final String label;
+		GroundFilter(String l) { label = l; }
 	}
 	public enum Style {
 		MODERN("Clean Tech"), CLASSIC("Vanilla+"), NEON("Neon"), MINIMAL("Minimal");
@@ -46,6 +53,28 @@ public final class Config {
 		public float scale = 1.0f;
 	}
 
+	/**
+	 * Sortier-Preset. order = Prioritätsliste: Item-ID ("minecraft:diamond"), Tag ("#minecraft:logs")
+	 * oder Kategorie ("$waffen", "$werkzeuge", "$ruestung", "$essen", "$bloecke", "$sonstiges").
+	 * Alles, was auf keinen Eintrag passt, kommt danach (nach Kategorie, dann alphabetisch).
+	 */
+	public static final class SortPreset {
+		public String name = "Standard";
+		public boolean includeHotbar = false;  // Hotbar ist standardmäßig geschützt
+		public boolean mergeStacks = true;     // gleiche Stacks zusammenführen
+		public List<String> order = new ArrayList<>(Arrays.asList(
+				"$waffen", "$werkzeuge", "$ruestung", "$essen", "$bloecke", "$sonstiges"));
+
+		public SortPreset copy(String newName) {
+			SortPreset p = new SortPreset();
+			p.name = newName;
+			p.includeHotbar = includeHotbar;
+			p.mergeStacks = mergeStacks;
+			p.order = new ArrayList<>(order);
+			return p;
+		}
+	}
+
 	// --- Global (untere Leiste im Hauptmenü) ---
 	public boolean modEnabled = true;   // Hauptschalter: aus = Mod wirkt nirgends
 	public float hubScale = 1.0f;       // Kartengröße im Hauptmenü (0.8 .. 1.3)
@@ -55,11 +84,13 @@ public final class Config {
 	public float spinSpeed = 1.0f;      // 0 = steht still, 1 = wie Vanilla, bis 4
 	public float bobSpeed = 1.0f;       // 0 = schwebt nicht, 1 = wie Vanilla, bis 4
 	public float tiltDegrees = 0f;      // 0 = stehend wie Vanilla, 90 = flach liegend
-
-	// --- Größen ---
-	public float droppedItemScale = 1.0f;          // Standard für gedroppte Items (nur Darstellung)
+	public float droppedItemScale = 1.0f;          // Standardgröße gedroppter Items (nur Darstellung)
 	public List<ItemOverride> itemOverrides = new ArrayList<>();
-	public float mainHandScale = 1.0f;             // Ego-Ansicht
+	public GroundFilter groundFilter = GroundFilter.OFF;
+	public List<String> groundFilterItems = new ArrayList<>();
+
+	// --- Hände (Ego-Ansicht) ---
+	public float mainHandScale = 1.0f;
 	public float offHandScale = 1.0f;
 
 	// --- Drop-Blocker ---
@@ -75,6 +106,11 @@ public final class Config {
 	public boolean summaryEnabled = true;
 	public boolean pinnedPanelEnabled = true;
 	public List<String> pinnedItems = new ArrayList<>();
+
+	// --- Inventar-Sortierung ---
+	public boolean sortButtonEnabled = true;
+	public List<SortPreset> sortPresets = defaultPresets();
+	public int activeSortPreset = 0;
 
 	// --- Look ---
 	public int accentR = 79, accentG = 195, accentB = 247;
@@ -97,6 +133,29 @@ public final class Config {
 	public float scaleFor(String id) {
 		ItemOverride o = findOverride(id);
 		return o != null ? o.scale : droppedItemScale;
+	}
+
+	/** Soll dieses gedroppte Item am Boden gar nicht gezeichnet werden? (unabhängig vom Boden-Tweaks-Schalter) */
+	public boolean isGroundHidden(String id) {
+		if (!modEnabled) return false;
+		boolean listed = groundFilterItems.contains(id);
+		return switch (groundFilter) {
+			case OFF -> false;
+			case HIDE_LISTED -> listed;
+			case SHOW_ONLY_LISTED -> !listed;
+		};
+	}
+
+	public SortPreset currentSortPreset() {
+		if (sortPresets.isEmpty()) sortPresets = defaultPresets();
+		activeSortPreset = Math.max(0, Math.min(sortPresets.size() - 1, activeSortPreset));
+		return sortPresets.get(activeSortPreset);
+	}
+
+	public static List<SortPreset> defaultPresets() {
+		List<SortPreset> l = new ArrayList<>();
+		l.add(new SortPreset());
+		return l;
 	}
 
 	// ---------------------------------------------------------------
@@ -134,12 +193,22 @@ public final class Config {
 	private void sanitize() {
 		if (blockedItems == null) blockedItems = new ArrayList<>();
 		if (pinnedItems == null) pinnedItems = new ArrayList<>();
+		if (groundFilterItems == null) groundFilterItems = new ArrayList<>();
 		if (highlights == null) highlights = new ArrayList<>();
 		if (itemOverrides == null) itemOverrides = new ArrayList<>();
+		if (sortPresets == null || sortPresets.isEmpty()) sortPresets = defaultPresets();
 		highlights.removeIf(e -> e == null || e.target == null);
 		itemOverrides.removeIf(o -> o == null || o.id == null);
+		sortPresets.removeIf(p -> p == null);
+		if (sortPresets.isEmpty()) sortPresets = defaultPresets();
+		for (SortPreset p : sortPresets) {
+			if (p.name == null || p.name.isBlank()) p.name = "Preset";
+			if (p.order == null) p.order = new ArrayList<>();
+			p.order.removeIf(s -> s == null || s.isBlank());
+		}
 		for (ItemOverride o : itemOverrides) o.scale = Math.max(0.05f, Math.min(8f, o.scale));
 		if (blockMode == null) blockMode = BlockMode.BLACKLIST;
+		if (groundFilter == null) groundFilter = GroundFilter.OFF;
 		if (style == null) style = Style.MODERN;
 		if (hudCorner == null) hudCorner = Corner.TOP_LEFT;
 		hubScale = Math.max(0.8f, Math.min(1.3f, hubScale));
@@ -149,5 +218,6 @@ public final class Config {
 		droppedItemScale = Math.max(0.05f, Math.min(8f, droppedItemScale));
 		mainHandScale = Math.max(0.05f, Math.min(4f, mainHandScale));
 		offHandScale = Math.max(0.05f, Math.min(4f, offHandScale));
+		activeSortPreset = Math.max(0, Math.min(sortPresets.size() - 1, activeSortPreset));
 	}
 }

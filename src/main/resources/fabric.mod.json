@@ -3,7 +3,7 @@
   "id": "itemtweaks",
   "version": "${version}",
   "name": "Item Tweaks",
-  "description": "Boden-Items (Drehen, Schweben, Liegen), Item-Größen, Item Highlighter, Inventar-Übersicht, Drop-Blocker und Kachel-Menü (Taste O).",
+  "description": "Boden-Items (Drehen, Schweben, Liegen, Filter), Hand-Größen, Item Highlighter, Inventar-Übersicht, Inventar-Sortierung mit Presets, Drop-Blocker und Kachel-Menü (Taste O).",
   "authors": ["Du"],
   "license": "MIT",
   "icon": "assets/itemtweaks/icon.png",

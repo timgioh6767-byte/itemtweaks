@@ -20,4 +20,9 @@ public final class RenderContext {
 	public static float scale() {
 		return current != null ? current.itemtweaks$scale() : Config.get().droppedItemScale;
 	}
+
+	/** true = dieses Item wird laut Boden-Filter nicht gezeichnet. */
+	public static boolean hidden() {
+		return current != null && current.itemtweaks$hidden();
+	}
 }

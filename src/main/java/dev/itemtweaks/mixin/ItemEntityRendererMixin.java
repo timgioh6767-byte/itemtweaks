@@ -31,13 +31,22 @@ public abstract class ItemEntityRendererMixin {
 	private void itemtweaks$extract(ItemEntity entity, ItemEntityRenderState state, float partialTick, CallbackInfo ci) {
 		GroundAnimator.apply(state);
 		if (state instanceof ItemTweaksRenderData data) {
-			data.itemtweaks$setScale(Config.get().scaleFor(DropBlocker.idOf(entity.getItem())));
+			Config c = Config.get();
+			String id = DropBlocker.idOf(entity.getItem());
+			data.itemtweaks$setScale(c.scaleFor(id));
+			data.itemtweaks$setHidden(c.isGroundHidden(id));
 		}
 	}
 
-	@Inject(method = "submit", at = @At("HEAD"))
+	/** Boden-Filter: ausgeblendete Items werden gar nicht erst gezeichnet (Hitbox und Aufheben bleiben unberührt). */
+	@Inject(method = "submit", at = @At("HEAD"), cancellable = true)
 	private void itemtweaks$pre(ItemEntityRenderState state, PoseStack pose, @Coerce Object collector, @Coerce Object camera, CallbackInfo ci) {
 		RenderContext.begin(state);
+		if (RenderContext.hidden()) {
+			RenderContext.end();
+			ci.cancel();
+			return;
+		}
 		float s = Config.get().groundActive() ? RenderContext.scale() : 1f;
 		pose.pushPose();
 		pose.scale(s, s, s);

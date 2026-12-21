@@ -28,12 +28,11 @@ public class HubScreen extends Screen {
 
 	private String query = "";
 	private int scrollRow = 0;
-	private long resetArmedAt = 0;
 
 	private Page hoverPage;
 	private final Map<Page, Float> hoverAnim = new EnumMap<>(Page.class);
 	private final Map<Page, Button> cardButtons = new EnumMap<>(Page.class);
-	private Button upBtn, downBtn, resetBtn;
+	private Button upBtn, downBtn;
 
 	private int cols, cardW, cardH, gap, visibleRows, gridW, gx, gy;
 
@@ -96,19 +95,20 @@ public class HubScreen extends Screen {
 	}
 
 	private void buildBottomBar(Config c) {
-		int[] weights = {96, 136, 84, 84};
-		int gapB = 6;
-		int total = Math.min(this.width - 24, 520);
+		int[] weights = {110, 170, 110};
+		int gapB = 8;
+		int total = Math.min(this.width - 24, 480);
 		int wsum = 0;
-		for (int w : weights) wsum += w;
-		int avail = total - gapB * 3;
+		for (int wt : weights) wsum += wt;
+		int avail = total - gapB * 2;
 		int x = (this.width - total) / 2;
 		int y = this.height - 40;
-		int[] w = new int[4];
-		for (int i = 0; i < 4; i++) w[i] = avail * weights[i] / wsum;
+		int[] w = new int[3];
+		for (int i = 0; i < 3; i++) w[i] = avail * weights[i] / wsum;
 
 		addRenderableWidget(Button.builder(Component.literal("Mod: " + (c.modEnabled ? "AN" : "AUS")), b -> {
 			c.modEnabled = !c.modEnabled;
+			Config.save();
 			b.setMessage(Component.literal("Mod: " + (c.modEnabled ? "AN" : "AUS")));
 		}).bounds(x, y, w[0], 20).build());
 		x += w[0] + gapB;
@@ -116,6 +116,7 @@ public class HubScreen extends Screen {
 		addRenderableWidget(Button.builder(Component.literal("Design: " + c.style.label), b -> {
 			Config.Style[] v = Config.Style.values();
 			c.style = v[(c.style.ordinal() + 1) % v.length];
+			Config.save();
 			b.setMessage(Component.literal("Design: " + c.style.label));
 		}).bounds(x, y, w[1], 20).build());
 		x += w[1] + gapB;
@@ -128,22 +129,9 @@ public class HubScreen extends Screen {
 				if (d < best) { best = d; cur = i; }
 			}
 			c.hubScale = SCALES[(cur + 1) % SCALES.length];
+			Config.save();
 			rebuildWidgets(); // Kartengröße ändert sich -> Raster neu aufbauen
 		}).bounds(x, y, w[2], 20).build());
-		x += w[2] + gapB;
-
-		resetBtn = Button.builder(Component.literal("Reset"), b -> {
-			long now = Theme.ms();
-			if (resetArmedAt != 0 && now - resetArmedAt < 3000) {
-				Config.reset();
-				resetArmedAt = 0;
-				rebuildWidgets();
-			} else {
-				resetArmedAt = now;
-				b.setMessage(Component.literal("Sicher?"));
-			}
-		}).bounds(x, y, w[3], 20).build();
-		addRenderableWidget(resetBtn);
 	}
 
 	/** Raster nach Fenstergröße und Scale berechnen: bevorzugt 4 Spalten, sonst weniger. */
@@ -190,12 +178,6 @@ public class HubScreen extends Screen {
 		int totalRows = (shown.size() + cols - 1) / cols;
 		int maxScroll = Math.max(0, totalRows - visibleRows);
 		scrollRow = Math.max(0, Math.min(maxScroll, scrollRow));
-
-		// Reset-Bestätigung läuft nach 3 s ab
-		if (resetArmedAt != 0 && now - resetArmedAt >= 3000) {
-			resetArmedAt = 0;
-			if (resetBtn != null) resetBtn.setMessage(Component.literal("Reset"));
-		}
 
 		// Leisten oben/unten (halbtransparent, Spielwelt scheint durch)
 		g.fill(0, 0, this.width, TOP_H, Theme.argb(150, 6, 8, 12));

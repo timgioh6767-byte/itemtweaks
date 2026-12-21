@@ -5,22 +5,27 @@ import dev.itemtweaks.config.Config;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Eine Einstellungsseite. Seiten mit card=true erscheinen als Kachel im Hauptmenü. */
+/** Eine Einstellungsseite. Seiten mit card=true erscheinen als Kachel im Hauptmenü, die anderen sind Unterseiten. */
 public enum Page {
-	GROUND("Boden-\nItems", "Drehen, Schweben und Liegen gedroppter Items einstellen.",
-			"boden items drop gedroppt drehen schweben liegen neigung animation", 0, true),
-	SIZES("Item-\nGrößen", "Größe gedroppter Items sowie von Mainhand und Offhand einstellen.",
-			"größe scale hand mainhand offhand gedroppt einzelne items", 1, true),
+	GROUND("Boden-\nItems", "Drehen, Schweben, Liegen, Größe und Ausblenden von Items am Boden.",
+			"boden items drop gedroppt drehen schweben liegen neigung größe filter ausblenden ignorieren", 0, true),
+	HANDS("Hand-\nGrößen", "Größe von Mainhand und Offhand einstellen (Ego-Ansicht).",
+			"hand mainhand offhand größe scale", 1, true),
 	BLOCKER("Drop-\nBlocker", "Verhindert versehentliches Wegwerfen ausgewählter Items.",
 			"drop blocker sperre wegwerfen whitelist blacklist", 2, true),
 	HIGHLIGHT("Item\nHighlighter", "Farbige Slot-Hintergründe für bestimmte Items im Inventar.",
 			"highlight highlighter farbe hintergrund inventar tag", 3, true),
 	INVENTORY("Inventar-\nÜbersicht", "Zeigt eine Übersicht aller Items und ein Panel für angepinnte Items.",
 			"inventar übersicht summary pin angepinnt", 4, true),
+	SORT("Inventar-\nSortierung", "Sortiert dein Inventar per Knopfdruck nach einem Preset.",
+			"sortieren sortierung preset inventar ordnen aufräumen hotbar keybind taste", 7, true),
 	LOOK("Look &\nHUD", "Akzentfarbe, Stil, Transparenz und HUD-Anzeige.",
 			"look design farbe stil transparenz hud akzent", 5, true),
-	/** Unterseite von "Item-Größen", keine eigene Kachel. */
-	OVERRIDES("Einzelne\nItems", "Eigene Größe für einzelne gedroppte Items.", "", 1, false);
+
+	// --- Unterseiten (keine eigene Kachel) ---
+	OVERRIDES("Einzelne\nGrößen", "Eigene Größe für einzelne gedroppte Items.", "", 0, false),
+	FILTER("Boden-\nFilter", "Bestimmte Items am Boden nicht zeichnen.", "", 6, false),
+	SORT_EDIT("Preset\nbearbeiten", "Reihenfolge des Sortier-Presets festlegen.", "", 7, false);
 
 	public final String title;
 	public final String desc;
@@ -38,7 +43,6 @@ public enum Page {
 
 	public int icon() { return icon; }
 
-	/** Alle Seiten, die als Kachel im Hauptmenü angezeigt werden. */
 	public static List<Page> cards() {
 		List<Page> out = new ArrayList<>();
 		for (Page p : values()) if (p.card) out.add(p);
@@ -51,13 +55,16 @@ public enum Page {
 	/** Zeigt der Status-Punkt auf der Karte "aktiv"? */
 	public boolean active(Config c) {
 		return switch (this) {
-			case GROUND -> c.groundEnabled;
-			case SIZES -> c.droppedItemScale != 1f || c.mainHandScale != 1f || c.offHandScale != 1f || !c.itemOverrides.isEmpty();
+			case GROUND -> c.groundEnabled || c.groundFilter != Config.GroundFilter.OFF;
+			case HANDS -> c.mainHandScale != 1f || c.offHandScale != 1f;
 			case BLOCKER -> c.blockerEnabled;
 			case HIGHLIGHT -> c.highlighterEnabled;
 			case INVENTORY -> c.summaryEnabled || c.pinnedPanelEnabled;
+			case SORT -> c.sortButtonEnabled;
 			case LOOK -> c.hudEnabled;
 			case OVERRIDES -> !c.itemOverrides.isEmpty();
+			case FILTER -> c.groundFilter != Config.GroundFilter.OFF;
+			case SORT_EDIT -> true;
 		};
 	}
 }

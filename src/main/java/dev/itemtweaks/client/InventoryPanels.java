@@ -37,7 +37,7 @@ public final class InventoryPanels {
 
 	public static void install(Supplier<int[]> geo, Consumer<Button> addWidget, Consumer<Renderable> addRenderable) {
 		Config c = Config.get();
-		if (!c.modEnabled || (!c.summaryEnabled && !c.pinnedPanelEnabled)) return;
+		if (!c.modEnabled || (!c.summaryEnabled && !c.pinnedPanelEnabled && !c.sortButtonEnabled)) return;
 		if (Minecraft.getInstance().player == null) return;
 		new Panels(geo).build(addWidget, addRenderable);
 	}
@@ -50,6 +50,8 @@ public final class InventoryPanels {
 		private final Button[] sumPin = new Button[PER_PAGE];
 		private final Button[] pinRem = new Button[PER_PAGE];
 		private Button sumPrev, sumNext, pinPrev, pinNext;
+		private Button sortBtn, presetBtn;
+		private String lastPresetLabel = "";
 
 		Panels(Supplier<int[]> geo) { this.geo = geo; }
 
@@ -68,6 +70,17 @@ public final class InventoryPanels {
 			pinPrev = btn("<", 16, b -> pinPage = Math.max(0, pinPage - 1));
 			pinNext = btn(">", 16, b -> pinPage++);
 			for (Button b : new Button[] {sumPrev, sumNext, pinPrev, pinNext}) addWidget.accept(b);
+
+			// Sortier-Buttons unter dem Inventar: [Preset wechseln] [Sortieren]
+			sortBtn = Button.builder(Component.literal("Sortieren"), b -> InventorySorter.start())
+					.bounds(0, 0, 64, 14).build();
+			presetBtn = Button.builder(Component.literal("Preset"), b -> {
+				Config cc = Config.get();
+				cc.activeSortPreset = (cc.activeSortPreset + 1) % Math.max(1, cc.sortPresets.size());
+				Config.save();
+			}).bounds(0, 0, 100, 14).build();
+			addWidget.accept(presetBtn);
+			addWidget.accept(sortBtn);
 		}
 
 		private static Button btn(String label, int w, Button.OnPress press) {
@@ -157,6 +170,29 @@ public final class InventoryPanels {
 
 			layoutButtons(sr, summary, sumPage, sumPin, sumPrev, sumNext, true, c);
 			layoutButtons(pr, pinned, pinPage, pinRem, pinPrev, pinNext, false, c);
+			layoutSortButtons(g, mc, c, geo);
+		}
+
+		private void layoutSortButtons(GuiGraphicsExtractor g, Minecraft mc, Config c, int[] geo) {
+			boolean show = c.modEnabled && c.sortButtonEnabled;
+			sortBtn.visible = show;
+			presetBtn.visible = show;
+			sortBtn.active = show && !InventorySorter.running();
+			presetBtn.active = show;
+			if (!show) return;
+			int y = Math.min(geo[1] + geo[3] + 3, geo[5] - 18);
+			int right = geo[0] + geo[2];
+			sortBtn.setX(right - 64);
+			sortBtn.setY(y);
+			presetBtn.setX(right - 64 - 4 - 100);
+			presetBtn.setY(y);
+			String label = fit(mc, c.currentSortPreset().name, 92);
+			if (!label.equals(lastPresetLabel)) {
+				lastPresetLabel = label;
+				presetBtn.setMessage(Component.literal(label));
+			}
+			String toast = InventorySorter.status();
+			if (toast != null) g.text(mc.font, toast, right - mc.font.width(toast), y + 18, c.accent(), true);
 		}
 
 		private static int clampPage(int page, int size) {
