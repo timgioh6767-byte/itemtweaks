@@ -20,6 +20,12 @@ public final class Config {
 		public final String label;
 		BlockMode(String l) { label = l; }
 	}
+	/** Blickrichtung gedroppter Items: wie Vanilla, nur seitlich zur Kamera oder zusätzlich nach oben/unten geneigt. */
+	public enum FaceMode {
+		OFF("Aus"), YAW("Nur Yaw"), FULL("Komplett");
+		public final String label;
+		FaceMode(String l) { label = l; }
+	}
 	/** Welche gedroppten Items am Boden gezeichnet werden. */
 	public enum GroundFilter {
 		OFF("Alle zeigen"), HIDE_LISTED("Diese ausblenden"), SHOW_ONLY_LISTED("Nur diese zeigen");
@@ -84,6 +90,8 @@ public final class Config {
 	public float spinSpeed = 1.0f;      // 0 = steht still, 1 = wie Vanilla, bis 4
 	public float bobSpeed = 1.0f;       // 0 = schwebt nicht, 1 = wie Vanilla, bis 4
 	public float tiltDegrees = 0f;      // 0 = stehend wie Vanilla, 90 = flach liegend
+	public FaceMode faceMode = FaceMode.OFF;       // Items schauen den Spieler/die Kamera an (nur Darstellung)
+	public float faceRange = 0f;                   // 0 = unbegrenzt, sonst nur Items innerhalb dieser Blockzahl
 	public float droppedItemScale = 1.0f;          // Standardgröße gedroppter Items (nur Darstellung)
 	public List<ItemOverride> itemOverrides = new ArrayList<>();
 	public GroundFilter groundFilter = GroundFilter.OFF;
@@ -109,6 +117,8 @@ public final class Config {
 
 	// --- Inventar-Sortierung ---
 	public boolean sortButtonEnabled = true;
+	public boolean layoutIncludeHotbar = false;    // beim Speichern eines Layouts: Hotbar mitspeichern
+	public boolean layoutIncludeOffhand = false;   // beim Speichern eines Layouts: Offhand mitspeichern
 	public List<SortPreset> sortPresets = defaultPresets();
 	public int activeSortPreset = 0;
 
@@ -209,6 +219,8 @@ public final class Config {
 		for (ItemOverride o : itemOverrides) o.scale = Math.max(0.05f, Math.min(8f, o.scale));
 		if (blockMode == null) blockMode = BlockMode.BLACKLIST;
 		if (groundFilter == null) groundFilter = GroundFilter.OFF;
+		if (faceMode == null) faceMode = FaceMode.OFF;
+		faceRange = Math.max(0f, Math.min(64f, faceRange));
 		if (style == null) style = Style.MODERN;
 		if (hudCorner == null) hudCorner = Corner.TOP_LEFT;
 		hubScale = Math.max(0.8f, Math.min(1.3f, hubScale));

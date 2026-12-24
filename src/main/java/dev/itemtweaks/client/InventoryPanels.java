@@ -50,7 +50,7 @@ public final class InventoryPanels {
 		private final Button[] sumPin = new Button[PER_PAGE];
 		private final Button[] pinRem = new Button[PER_PAGE];
 		private Button sumPrev, sumNext, pinPrev, pinNext;
-		private Button sortBtn, presetBtn;
+		private Button sortBtn, presetBtn, layoutSaveBtn, layoutApplyBtn;
 		private String lastPresetLabel = "";
 
 		Panels(Supplier<int[]> geo) { this.geo = geo; }
@@ -81,6 +81,14 @@ public final class InventoryPanels {
 			}).bounds(0, 0, 100, 14).build();
 			addWidget.accept(presetBtn);
 			addWidget.accept(sortBtn);
+
+			// zweite Reihe: Layout speichern / anwenden
+			layoutSaveBtn = Button.builder(Component.literal("Layout speichern"), b -> InventorySorter.say(LayoutManager.capture()))
+					.bounds(0, 0, 106, 14).build();
+			layoutApplyBtn = Button.builder(Component.literal("Anwenden"), b -> InventorySorter.startLayout())
+					.bounds(0, 0, 66, 14).build();
+			addWidget.accept(layoutSaveBtn);
+			addWidget.accept(layoutApplyBtn);
 		}
 
 		private static Button btn(String label, int w, Button.OnPress press) {
@@ -177,22 +185,32 @@ public final class InventoryPanels {
 			boolean show = c.modEnabled && c.sortButtonEnabled;
 			sortBtn.visible = show;
 			presetBtn.visible = show;
-			sortBtn.active = show && !InventorySorter.running();
+			layoutSaveBtn.visible = show;
+			layoutApplyBtn.visible = show;
+			boolean idle = !InventorySorter.running();
+			sortBtn.active = show && idle;
 			presetBtn.active = show;
+			layoutSaveBtn.active = show;
+			layoutApplyBtn.active = show && idle && LayoutManager.exists();
 			if (!show) return;
-			int y = Math.min(geo[1] + geo[3] + 3, geo[5] - 18);
+			int y = Math.min(geo[1] + geo[3] + 3, geo[5] - 34);
 			int right = geo[0] + geo[2];
+			// Reihe 1: [Preset] [Sortieren]   Reihe 2: [Layout speichern] [Anwenden]
 			sortBtn.setX(right - 64);
 			sortBtn.setY(y);
 			presetBtn.setX(right - 64 - 4 - 100);
 			presetBtn.setY(y);
+			layoutApplyBtn.setX(right - 66);
+			layoutApplyBtn.setY(y + 16);
+			layoutSaveBtn.setX(right - 66 - 4 - 106);
+			layoutSaveBtn.setY(y + 16);
 			String label = fit(mc, c.currentSortPreset().name, 92);
 			if (!label.equals(lastPresetLabel)) {
 				lastPresetLabel = label;
 				presetBtn.setMessage(Component.literal(label));
 			}
 			String toast = InventorySorter.status();
-			if (toast != null) g.text(mc.font, toast, right - mc.font.width(toast), y + 18, c.accent(), true);
+			if (toast != null) g.text(mc.font, toast, right - mc.font.width(toast), y + 34, c.accent(), true);
 		}
 
 		private static int clampPage(int page, int size) {

@@ -29,7 +29,7 @@ public abstract class ItemEntityRendererMixin {
 
 	@Inject(method = "extractRenderState", at = @At("TAIL"))
 	private void itemtweaks$extract(ItemEntity entity, ItemEntityRenderState state, float partialTick, CallbackInfo ci) {
-		GroundAnimator.apply(state);
+		GroundAnimator.apply(state, entity, partialTick);
 		if (state instanceof ItemTweaksRenderData data) {
 			Config c = Config.get();
 			String id = DropBlocker.idOf(entity.getItem());
@@ -58,13 +58,22 @@ public abstract class ItemEntityRendererMixin {
 		RenderContext.end();
 	}
 
-	/** Nach Vanillas Y-Drehung zusätzlich nach hinten neigen (90 Grad = flach liegend). */
+	/**
+	 * Pose-Hook (vanillas Y-Drehung). Optional: ohne ihn funktionieren Drehung, Größe, Filter und die
+	 * seitliche Blickrichtung trotzdem (sie laufen über den Render-State). Der Hook liefert zusätzlich
+	 *  - die exakte Ausrichtung zur Kamera (gleicher Wert wie im State, also keine Doppelwirkung),
+	 *  - die Neigung nach hinten (Modus "Komplett" bzw. Einstellung "Liegen").
+	 */
 	@WrapOperation(method = "submit",
 			at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/PoseStack;rotate(Lcom/mojang/math/Axis;F)V"),
 			require = 0)
-	private void itemtweaks$tilt(PoseStack stack, Axis axis, float angle, Operation<Void> original) {
+	private void itemtweaks$orient(PoseStack stack, Axis axis, float angle, Operation<Void> original) {
 		Config c = Config.get();
-		if (c.groundActive() && c.tiltDegrees > 0f) {
+		if (RenderContext.face()) {
+			original.call(stack, Axis.YP, RenderContext.faceYawRad());
+			float pitch = RenderContext.facePitchDeg();
+			if (pitch > 0f) stack.rotateDegrees(Axis.XP, -pitch);   // dreht um die Item-Mitte: kippt nie tiefer als das ursprüngliche Item
+		} else if (c.groundActive() && c.tiltDegrees > 0f) {
 			stack.translate(0f, LIE_OFFSET * (c.tiltDegrees / 90f), 0f);
 			original.call(stack, axis, angle);
 			stack.rotateDegrees(Axis.XP, -c.tiltDegrees);

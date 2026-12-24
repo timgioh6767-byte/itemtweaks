@@ -2,6 +2,9 @@ package dev.itemtweaks.client;
 
 import dev.itemtweaks.config.Config;
 import dev.itemtweaks.config.Config.SortPreset;
+import dev.itemtweaks.config.LayoutStore;
+import dev.itemtweaks.config.LayoutStore.LayoutSlot;
+import dev.itemtweaks.config.LayoutStore.Snapshot;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.component.DataComponents;
@@ -58,15 +61,21 @@ public final class InventorySorter {
 
 	private record Key(int rule, int cat, String id) {}
 
+	/** Ein Slot des gespeicherten Layouts: dort soll ein Item passend zur Vorlage liegen. */
+	private record Target(int menuIdx, ItemStack template) {}
+
 	private static final class Task {
 		AbstractContainerMenu menu;
-		SortPreset preset;
-		List<Integer> region = new ArrayList<>(); // Menü-Slot-Indizes in Zielreihenfolge
+		SortPreset preset;                         // null im Layout-Modus
+		boolean layout;                            // true = nach gespeichertem Layout sortieren
+		List<Integer> region = new ArrayList<>(); // Menü-Slot-Indizes (Preset: in Zielreihenfolge)
+		List<Target> targets = new ArrayList<>();
+		int unreadable;                            // Snapshot-Einträge, deren Item nicht (mehr) existiert
 		int steps;
 	}
 
 	// ------------------------------------------------------------------ Status (für Toast)
-	private static void say(String s) {
+	public static void say(String s) {
 		message = s;
 		messageUntil = Theme.ms() + 2600;
 	}
@@ -114,6 +123,42 @@ public final class InventorySorter {
 		}
 	}
 
+	/** Sortiert nach dem gespeicherten Layout. Fehlende Items sind kein Fehler: ihre Slots bleiben einfach unbelegt. */
+	public static void startLayout() {
+		Minecraft mc = Minecraft.getInstance();
+		Config c = Config.get();
+		LocalPlayer p = mc.player;
+		if (p == null || mc.gameMode == null) return;
+		if (!c.modEnabled) { say("Mod ist ausgeschaltet"); return; }
+		if (task != null) return;
+
+		Snapshot snap = LayoutStore.get(LayoutManager.profileKey());
+		if (snap == null || snap.slots.isEmpty()) { say("Kein Layout gespeichert"); return; }
+
+		AbstractContainerMenu menu = p.inventoryMenu;
+		if (p.containerMenu != menu) { say("Erst alle Fenster schließen"); return; }
+		if (!menu.getCarried().isEmpty()) { say("Cursor muss leer sein"); return; }
+
+		Task t = new Task();
+		t.menu = menu;
+		t.layout = true;
+		Inventory inv = p.getInventory();
+		for (int cs = 9; cs <= 35; cs++) addSlot(t.region, menu, inv, cs);
+		if (snap.includeHotbar) for (int cs = 0; cs <= 8; cs++) addSlot(t.region, menu, inv, cs);
+		if (snap.includeOffhand) addSlot(t.region, menu, inv, LayoutManager.OFFHAND_SLOT);
+
+		for (LayoutSlot ls : snap.slots) {
+			List<Integer> one = new ArrayList<>();
+			addSlot(one, menu, inv, ls.slot);
+			if (one.isEmpty() || !t.region.contains(one.get(0))) continue;   // Slot existiert nicht / nicht im Layout-Bereich
+			ItemStack tpl = LayoutCodec.decode(ls.data, ls.item);
+			if (tpl == null) { t.unreadable++; continue; }                    // unbekanntes Item -> überspringen
+			t.targets.add(new Target(one.get(0), tpl));
+		}
+		if (t.targets.isEmpty()) { say("Layout enthält keine bekannten Items"); return; }
+		task = t;
+	}
+
 	// ------------------------------------------------------------------ Tick
 	public static void tick() {
 		Task t = task;
@@ -127,6 +172,15 @@ public final class InventorySorter {
 		}
 		for (int i = 0; i < STEPS_PER_TICK; i++) {
 			if (t.steps++ > MAX_STEPS) { task = null; say("Sortierung abgebrochen"); return; }
+			if (t.layout) {
+				if (layoutStep(mc, t)) continue;
+				task = null;
+				int missing = 0;
+				for (Target tg : t.targets) if (!matches(stack(t, tg.menuIdx()), tg.template())) missing++;
+				missing += t.unreadable;
+				say(missing == 0 ? "Layout angewendet" : "Layout angewendet (" + missing + " Items fehlen)");
+				return;
+			}
 			if (t.preset.mergeStacks && mergeStep(mc, t)) continue;
 			if (sortStep(mc, t)) continue;
 			task = null;
@@ -139,6 +193,41 @@ public final class InventorySorter {
 
 	private static void click(Minecraft mc, Task t, int slotIdx) {
 		mc.gameMode.handleContainerInput(t.menu.containerId, slotIdx, 0, ContainerInput.PICKUP, mc.player);
+	}
+
+	// ------------------------------------------------------------------ Layout: Items auf ihre gespeicherten Slots tauschen
+	private static boolean matches(ItemStack have, ItemStack template) {
+		return !have.isEmpty() && ItemStack.isSameItemSameComponents(have, template);
+	}
+
+	/**
+	 * Führt höchstens einen Tausch aus. Für jeden Zielslot, der noch nicht passt, wird ein passendes Item aus einem
+	 * Slot geholt, der selbst noch nicht richtig belegt ist (so wird nie ein bereits korrekter Slot "geplündert").
+	 * Jeder Tausch macht mindestens einen weiteren Slot korrekt und keinen falsch, daher terminiert das Verfahren.
+	 * Es wird nur getauscht (Klicks), also nichts dupliziert oder gelöscht; fehlende Items werden übersprungen.
+	 */
+	private static boolean layoutStep(Minecraft mc, Task t) {
+		for (Target tg : t.targets) {
+			ItemStack cur = stack(t, tg.menuIdx());
+			if (matches(cur, tg.template())) continue;
+			for (int s : t.region) {
+				if (s == tg.menuIdx()) continue;
+				ItemStack src = stack(t, s);
+				if (!matches(src, tg.template())) continue;
+				if (isSatisfied(t, s)) continue;
+				swap(mc, t, tg.menuIdx(), s, cur.isEmpty());
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Liegt in Slot s bereits das Item, das das Layout dort haben möchte? */
+	private static boolean isSatisfied(Task t, int slotIdx) {
+		for (Target tg : t.targets) {
+			if (tg.menuIdx() == slotIdx) return matches(stack(t, slotIdx), tg.template());
+		}
+		return false;
 	}
 
 	// ------------------------------------------------------------------ Schritt 1: Zusammenführen

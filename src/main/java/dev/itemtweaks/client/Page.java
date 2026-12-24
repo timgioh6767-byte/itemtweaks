@@ -7,8 +7,8 @@ import java.util.List;
 
 /** Eine Einstellungsseite. Seiten mit card=true erscheinen als Kachel im Hauptmenü, die anderen sind Unterseiten. */
 public enum Page {
-	GROUND("Boden-\nItems", "Drehen, Schweben, Liegen, Größe und Ausblenden von Items am Boden.",
-			"boden items drop gedroppt drehen schweben liegen neigung größe filter ausblenden ignorieren", 0, true),
+	GROUND("Gedroppte\nItems", "Drehen, Schweben, Liegen, Blickrichtung zum Spieler, Größe und Ausblenden von Items am Boden.",
+			"boden gedroppt items drop drehen schweben liegen neigung blick anschauen billboard spieler größe filter ausblenden", 0, true),
 	HANDS("Hand-\nGrößen", "Größe von Mainhand und Offhand einstellen (Ego-Ansicht).",
 			"hand mainhand offhand größe scale", 1, true),
 	BLOCKER("Drop-\nBlocker", "Verhindert versehentliches Wegwerfen ausgewählter Items.",
@@ -17,8 +17,8 @@ public enum Page {
 			"highlight highlighter farbe hintergrund inventar tag", 3, true),
 	INVENTORY("Inventar-\nÜbersicht", "Zeigt eine Übersicht aller Items und ein Panel für angepinnte Items.",
 			"inventar übersicht summary pin angepinnt", 4, true),
-	SORT("Inventar-\nSortierung", "Sortiert dein Inventar per Knopfdruck nach einem Preset.",
-			"sortieren sortierung preset inventar ordnen aufräumen hotbar keybind taste", 7, true),
+	SORT("Inventar &\nSortierung", "Inventar-Layout speichern und wiederherstellen oder nach einem Preset sortieren.",
+			"sortieren sortierung preset layout kopieren speichern snapshot inventar ordnen aufräumen hotbar keybind taste", 7, true),
 	LOOK("Look &\nHUD", "Akzentfarbe, Stil, Transparenz und HUD-Anzeige.",
 			"look design farbe stil transparenz hud akzent", 5, true),
 
@@ -55,7 +55,7 @@ public enum Page {
 	/** Zeigt der Status-Punkt auf der Karte "aktiv"? */
 	public boolean active(Config c) {
 		return switch (this) {
-			case GROUND -> c.groundEnabled || c.groundFilter != Config.GroundFilter.OFF;
+			case GROUND -> c.groundEnabled || c.faceMode != Config.FaceMode.OFF || c.groundFilter != Config.GroundFilter.OFF;
 			case HANDS -> c.mainHandScale != 1f || c.offHandScale != 1f;
 			case BLOCKER -> c.blockerEnabled;
 			case HIGHLIGHT -> c.highlighterEnabled;

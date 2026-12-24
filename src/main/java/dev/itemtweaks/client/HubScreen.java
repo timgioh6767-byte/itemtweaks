@@ -87,7 +87,7 @@ public class HubScreen extends Screen {
 		addRenderableWidget(upBtn);
 		addRenderableWidget(downBtn);
 
-		// 5) Untere Leiste: Mod an/aus | Design | Scale | Reset
+		// 5) Untere Leiste: Mod an/aus | Design | Scale
 		buildBottomBar(c);
 
 		// 6) Tooltip liegt als Letztes darüber

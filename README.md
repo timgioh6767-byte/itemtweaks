@@ -1,18 +1,18 @@
-# Item Tweaks 1.6.0 (Fabric, Minecraft 26.3)
+# Item Tweaks 1.7.0 (Fabric, Minecraft 26.3)
 
 Taste **O** öffnet das Kachel-Menü (Suche oben, globale Aktionen unten). Ein Klick auf eine Karte öffnet die Einstellungen dieser Funktion, **Esc** führt zurück.
 
-- **Boden-Items:** Drehen, Schweben, Liegen, Standard-Größe; Unterseiten "Einzelne Größen" und "Boden-Filter" (Items am Boden ausblenden)
+- **Gedroppte Items:** Drehen, Schweben, Liegen, "Schaut mich an" (Aus / Nur Yaw / Komplett, optional mit Reichweite), Standard-Größe; Unterseiten "Einzelne Größen" und "Boden-Filter" (Items am Boden ausblenden)
 - **Hand-Größen:** Mainhand und Offhand getrennt (Ego-Ansicht)
 - **Drop-Blocker:** Items sperren oder nur bestimmte erlauben
 - **Item Highlighter:** Slot-Hintergrundfarbe pro Item/Tag, Farbfelder + Deckkraft
 - **Inventar-Übersicht:** Übersicht links, angepinnte Items rechts
-- **Inventar-Sortierung:** Presets (Reihenfolge aus Items, #Tags und Kategorien), Button unter dem Inventar, optionaler Keybind
+- **Inventar & Sortierung:** Layout speichern/anwenden/löschen (dauerhaft pro Konto in config/itemtweaks_layouts.json) und Presets (Reihenfolge aus Items, #Tags und Kategorien), Button unter dem Inventar, optionaler Keybind
 - **Look & HUD:** Akzentfarbe, Stil, Deckkraft, HUD
 
 ## Bauen
 GitHub Actions (`.github/workflows/build.yml`) oder lokal `gradle build` (JDK 25, Gradle 9.6).
-Fertige Datei: `build/libs/itemtweaks-1.0.0.jar` (Name bleibt absichtlich gleich; Mod-Version 1.6.0).
+Fertige Datei: `build/libs/itemtweaks-1.0.0.jar` (Name bleibt absichtlich gleich; Mod-Version 1.7.0).
 
 ## Fehlersuche
 Jede Feature-Gruppe hat eine eigene Mixin-Config (`itemtweaks.*.mixins.json`, "required": false).
@@ -29,3 +29,12 @@ Sortiert wird nur das Hauptinventar (Hotbar optional pro Preset). Die Mod führt
 es werden also keine Items erzeugt oder gelöscht. Der Keybind ist standardmäßig nicht belegt
 (Optionen > Steuerung > Tasten > "Inventar sortieren") und wirkt im Spiel ohne offenes Fenster;
 im Inventar nutzt du den Button unter dem Fenster.
+
+## Inventar-Layout (Snapshot)
+"Layout speichern" legt Slot, Item-ID und Komponenten (Verzauberungen, Namen, ...) des Inventars in
+`config/itemtweaks_layouts.json` ab (pro Spieler-UUID). "Nach Layout sortieren" tauscht deine Items auf diese Slots;
+fehlende Items werden übersprungen, es wird nur getauscht (nichts dupliziert oder gelöscht).
+
+## Blickrichtung gedroppter Items
+Rein clientseitig. Die Ausrichtung wird im Render-State berechnet (funktioniert ohne Pose-Eingriff); nur die
+Neigung ("Komplett") nutzt zusätzlich einen Hook in ItemEntityRenderer#submit.

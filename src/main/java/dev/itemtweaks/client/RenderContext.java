@@ -22,7 +22,9 @@ public final class RenderContext {
 	}
 
 	/** true = dieses Item wird laut Boden-Filter nicht gezeichnet. */
-	public static boolean hidden() {
-		return current != null && current.itemtweaks$hidden();
-	}
+	public static boolean hidden() { return current != null && current.itemtweaks$hidden(); }
+
+	public static boolean face() { return current != null && current.itemtweaks$face(); }
+	public static float faceYawRad() { return current != null ? current.itemtweaks$faceYaw() : 0f; }
+	public static float facePitchDeg() { return current != null ? current.itemtweaks$facePitch() : 0f; }
 }
