@@ -203,7 +203,7 @@ public final class Theme {
 	public static final int ICON_SIZE = 16;
 
 	private static final String[][] ICONS = {
-			// Boden-Items: Edelstein
+			// Gedroppte Items: Edelstein
 			{"...oooooooooo...",
 			 "..oo11111111oo..",
 			 "..o2111111113o..",
@@ -339,6 +339,23 @@ public final class Theme {
 			 "oooooooo........",
 			 "................",
 			 "................"},
+			// Spieler-Inventar: Büste
+			{"....oooooooo....",
+			 "....o111111o....",
+			 "....o222233o....",
+			 "....o2k22k3o....",
+			 "....o222233o....",
+			 "....o222233o....",
+			 "....o222233o....",
+			 "..ooooooooooo...",
+			 ".oo222222222ooo.",
+			 "oo111111333111o.",
+			 "o2222222333333oo",
+			 "o22222223333333o",
+			 "o22222223333333o",
+			 "o22222223333333o",
+			 "o22222223333333o",
+			 "oooooooooooooooo"},
 	};
 
 	private static int iconColor(char ch, int light, int main, int dark, int edge) {

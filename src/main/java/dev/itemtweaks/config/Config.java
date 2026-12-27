@@ -43,6 +43,19 @@ public final class Config {
 		Corner(String l) { label = l; }
 	}
 
+	/** Modul Spieler-Inventar: wen bevorzugt das Ziel-Tracking wählt. */
+	public enum InvseePriority {
+		NEAREST("Nächster"), LOOKING_AT("Fadenkreuz");
+		public final String label;
+		InvseePriority(String l) { label = l; }
+	}
+	/** Modul Spieler-Inventar: wo die Ziel-Anzeige erscheint. */
+	public enum InvseeHud {
+		OFF("Aus"), OVERLAY("Unter Fadenkreuz"), ACTION_BAR("Über Hotbar");
+		public final String label;
+		InvseeHud(String l) { label = l; }
+	}
+
 	/** Ein Eintrag des Item Highlighters. target = Item-ID ("minecraft:diamond") oder Tag ("#minecraft:logs"). */
 	public static final class HighlightEntry {
 		public String target = "minecraft:diamond";
@@ -121,6 +134,21 @@ public final class Config {
 	public boolean layoutIncludeOffhand = false;   // beim Speichern eines Layouts: Offhand mitspeichern
 	public List<SortPreset> sortPresets = defaultPresets();
 	public int activeSortPreset = 0;
+
+	// --- Spieler-Inventar (Invsee) ---
+	public boolean invseeEnabled = true;                        // Modul an/aus (Spielererkennung, HUD, Tasten)
+	public float invseeRadius = 6f;                             // Erkennungsradius in Blöcken (1 - 64)
+	public InvseePriority invseePriority = InvseePriority.NEAREST;
+	public float invseeLookAngle = 25f;                         // bei "Fadenkreuz": max. Abweichung in Grad (5 - 90)
+	public boolean invseeLineOfSight = false;                   // nur Spieler ohne Block dazwischen
+	public boolean invseeIgnoreInvisible = false;
+	public boolean invseeIgnoreSpectators = true;
+	public float invseeSwitchMargin = 0.75f;                    // Puffer gegen Flackern bei fast gleicher Entfernung
+	public InvseeHud invseeHud = InvseeHud.OVERLAY;
+	public boolean invseeShowWhenNone = true;                   // "Kein Spieler in Reichweite" dauerhaft zeigen
+	public int invseeHudYOffset = 20;
+	public String invseeCommand = "invsee {player}";            // ohne "/"; {player} = Name. z. B. "inv {player}"
+	public int invseeCooldownMs = 300;
 
 	// --- Look ---
 	public int accentR = 79, accentG = 195, accentB = 247;
@@ -230,6 +258,14 @@ public final class Config {
 		droppedItemScale = Math.max(0.05f, Math.min(8f, droppedItemScale));
 		mainHandScale = Math.max(0.05f, Math.min(4f, mainHandScale));
 		offHandScale = Math.max(0.05f, Math.min(4f, offHandScale));
+		if (invseePriority == null) invseePriority = InvseePriority.NEAREST;
+		if (invseeHud == null) invseeHud = InvseeHud.OVERLAY;
+		if (invseeCommand == null || invseeCommand.isBlank()) invseeCommand = "invsee {player}";
+		invseeRadius = Math.max(1f, Math.min(64f, invseeRadius));
+		invseeLookAngle = Math.max(5f, Math.min(90f, invseeLookAngle));
+		invseeSwitchMargin = Math.max(0f, Math.min(5f, invseeSwitchMargin));
+		invseeHudYOffset = Math.max(-200, Math.min(200, invseeHudYOffset));
+		invseeCooldownMs = Math.max(0, Math.min(5000, invseeCooldownMs));
 		activeSortPreset = Math.max(0, Math.min(sortPresets.size() - 1, activeSortPreset));
 	}
 }

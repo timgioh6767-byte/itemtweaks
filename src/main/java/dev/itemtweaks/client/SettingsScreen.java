@@ -130,6 +130,7 @@ public class SettingsScreen extends Screen {
 			case INVENTORY -> buildInventory(c);
 			case SORT -> buildSort(c);
 			case SORT_EDIT -> buildSortEdit(c);
+			case INVSEE -> buildInvsee(c);
 			case LOOK -> buildLook(c);
 		}
 
@@ -185,6 +186,11 @@ public class SettingsScreen extends Screen {
 				SortPreset def = new SortPreset();
 				cur.name = def.name; cur.includeHotbar = def.includeHotbar; cur.mergeStacks = def.mergeStacks;
 				cur.order = new ArrayList<>(def.order);
+			}
+			case INVSEE -> {
+				c.invseeEnabled = d.invseeEnabled; c.invseeRadius = d.invseeRadius; c.invseePriority = d.invseePriority;
+				c.invseeLineOfSight = d.invseeLineOfSight; c.invseeIgnoreInvisible = d.invseeIgnoreInvisible;
+				c.invseeHud = d.invseeHud; c.invseeShowWhenNone = d.invseeShowWhenNone; c.invseeCommand = d.invseeCommand;
 			}
 			case LOOK -> {
 				c.accentR = d.accentR; c.accentG = d.accentG; c.accentB = d.accentB;
@@ -621,6 +627,38 @@ public class SettingsScreen extends Screen {
 		return shortId(e);
 	}
 
+	// ================================================================== SPIELER-INVENTAR
+	private void buildInvsee(Config c) {
+		int lx = cx, rx = cx + colW + 8;
+
+		// Abschnitt ERKENNUNG
+		toggle(lx, y0, colW, "Modul", () -> c.invseeEnabled, v -> c.invseeEnabled = v,
+				"Schaltet Spielererkennung, Ziel-Anzeige und die Tasten G/V dieses Moduls ein oder aus.");
+		slider(lx, y0 + ROW, colW, "Radius", 1f, 64f, 1f, c.invseeRadius, v -> c.invseeRadius = v,
+				v -> Math.round(v) + " Blöcke", "Bis zu dieser Entfernung wird ein Spieler als Ziel erkannt.");
+		cycle(lx, y0 + ROW * 2, colW, "Bevorzugt", Config.InvseePriority.values(), () -> c.invseePriority, v -> c.invseePriority = v, e -> e.label,
+				"Bei mehreren Spielern: der nächste oder der, den du anschaust (sonst der nächste).");
+		toggle(lx, y0 + ROW * 3, colW, "Sichtlinie nötig", () -> c.invseeLineOfSight, v -> c.invseeLineOfSight = v,
+				"AN = Spieler hinter Blöcken (Wänden) werden nicht erkannt.");
+
+		// Abschnitt ANZEIGE
+		cycle(rx, y0, colW, "Anzeige", Config.InvseeHud.values(), () -> c.invseeHud, v -> c.invseeHud = v, e -> e.label,
+				"Wo 'Ziel: Name (3.4m)' erscheint: unter dem Fadenkreuz, über der Hotbar oder gar nicht.");
+		toggle(rx, y0 + ROW, colW, "Ohne Ziel zeigen", () -> c.invseeShowWhenNone, v -> c.invseeShowWhenNone = v,
+				"AN = auch 'Kein Spieler in Reichweite' anzeigen. AUS = die Anzeige erscheint nur mit Ziel.");
+		toggle(rx, y0 + ROW * 2, colW, "Unsichtbare ignorieren", () -> c.invseeIgnoreInvisible, v -> c.invseeIgnoreInvisible = v,
+				"AN = Spieler mit Unsichtbarkeits-Trank werden nicht als Ziel erkannt.");
+
+		// Abschnitt BEFEHL
+		EditBox box = new EditBox(this.font, cx, y0 + 114, cw, 20, Component.literal("Befehl"));
+		box.setMaxLength(60);
+		box.setHint(Component.literal("invsee {player}"));
+		box.setValue(c.invseeCommand);
+		box.setResponder(s -> { if (!s.isBlank()) c.invseeCommand = s.trim(); });
+		addRenderableWidget(box);
+		tip(cx, y0 + 114, cw, 20, "Befehl ohne '/'. {player} wird durch den Namen ersetzt. Für Server mit /inv: inv {player}.");
+	}
+
 	// ================================================================== LOOK
 	private void buildLook(Config c) {
 		int lx = cx, rx = cx + colW + 8;
@@ -767,6 +805,17 @@ public class SettingsScreen extends Screen {
 				g.text(this.font, "Tastenbelegung: Optionen > Steuerung > Tasten > Inventar sortieren.", cx, y0 + 172, Theme.DIM, false);
 			}
 			case SORT_EDIT -> drawSortEditContent(g, c);
+			case INVSEE -> {
+				Theme.card(g, lx - 3, y0 - 14, colW + 6, 109, "ERKENNUNG");
+				Theme.card(g, rx - 3, y0 - 14, colW + 6, 85, "ANZEIGE");
+				Theme.card(g, cx - 3, y0 + 100, cw + 6, 63, "BEFEHL");
+				// Live-Rückmeldung: wen die Erkennung gerade als Ziel sieht
+				PlayerTracker.Candidate t = PlayerTracker.current();
+				String live = t != null ? String.format(Locale.ROOT, "Ziel jetzt: %s (%.1fm)", t.name(), t.distance()) : "Ziel jetzt: niemand in Reichweite";
+				g.text(this.font, fit(live, colW), rx, y0 + 77, t != null ? Theme.TXT : Theme.DIM, false);
+				g.text(this.font, "{player} wird durch den Namen ersetzt, z. B. inv {player}.", cx, y0 + 140, Theme.DIM, false);
+				g.text(this.font, "Tasten: Steuerung > Item Tweaks (G = öffnen, V = Ziel wählen).", cx, y0 + 151, Theme.DIM, false);
+			}
 			case LOOK -> {
 				int leftH = showRgb ? 137 : 65;
 				Theme.card(g, lx - 3, y0 - 14, colW + 6, leftH, "AKZENTFARBE");

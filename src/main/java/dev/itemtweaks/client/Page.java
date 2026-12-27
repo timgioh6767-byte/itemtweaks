@@ -19,6 +19,8 @@ public enum Page {
 			"inventar übersicht summary pin angepinnt", 4, true),
 	SORT("Inventar &\nSortierung", "Inventar-Layout speichern und wiederherstellen oder nach einem Preset sortieren.",
 			"sortieren sortierung preset layout kopieren speichern snapshot inventar ordnen aufräumen hotbar keybind taste", 7, true),
+	INVSEE("Spieler-\nInventar", "Erkennt Spieler in der Nähe und öffnet per Taste deren Inventar (/invsee).",
+			"spieler inventar invsee ansehen nähe ziel radius taste befehl", 8, true),
 	LOOK("Look &\nHUD", "Akzentfarbe, Stil, Transparenz und HUD-Anzeige.",
 			"look design farbe stil transparenz hud akzent", 5, true),
 
@@ -61,6 +63,7 @@ public enum Page {
 			case HIGHLIGHT -> c.highlighterEnabled;
 			case INVENTORY -> c.summaryEnabled || c.pinnedPanelEnabled;
 			case SORT -> c.sortButtonEnabled;
+			case INVSEE -> c.invseeEnabled;
 			case LOOK -> c.hudEnabled;
 			case OVERRIDES -> !c.itemOverrides.isEmpty();
 			case FILTER -> c.groundFilter != Config.GroundFilter.OFF;

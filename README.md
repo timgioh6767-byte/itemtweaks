@@ -1,4 +1,4 @@
-# Item Tweaks 1.7.0 (Fabric, Minecraft 26.3)
+# Item Tweaks 1.8.0 (Fabric, Minecraft 26.3)
 
 Taste **O** öffnet das Kachel-Menü (Suche oben, globale Aktionen unten). Ein Klick auf eine Karte öffnet die Einstellungen dieser Funktion, **Esc** führt zurück.
 
@@ -12,7 +12,7 @@ Taste **O** öffnet das Kachel-Menü (Suche oben, globale Aktionen unten). Ein K
 
 ## Bauen
 GitHub Actions (`.github/workflows/build.yml`) oder lokal `gradle build` (JDK 25, Gradle 9.6).
-Fertige Datei: `build/libs/itemtweaks-1.0.0.jar` (Name bleibt absichtlich gleich; Mod-Version 1.7.0).
+Fertige Datei: `build/libs/itemtweaks-1.0.0.jar` (Name bleibt absichtlich gleich; Mod-Version 1.8.0).
 
 ## Fehlersuche
 Jede Feature-Gruppe hat eine eigene Mixin-Config (`itemtweaks.*.mixins.json`, "required": false).
@@ -38,3 +38,16 @@ fehlende Items werden übersprungen, es wird nur getauscht (nichts dupliziert od
 ## Blickrichtung gedroppter Items
 Rein clientseitig. Die Ausrichtung wird im Render-State berechnet (funktioniert ohne Pose-Eingriff); nur die
 Neigung ("Komplett") nutzt zusätzlich einen Hook in ItemEntityRenderer#submit.
+
+## Modul Spieler-Inventar (Invsee)
+Kachel "Spieler-Inventar" im Hauptmenü (O). Zwei Teile in derselben Jar:
+
+- **Client:** erkennt Spieler im einstellbaren Radius (nächster oder der, den du anschaust), zeigt "Ziel: Name (3.4m)"
+  und sendet bei **G** den Befehl `/invsee <Name>` (Befehl in der Kachel änderbar, z. B. `inv {player}`).
+  **V** wählt das nächste Ziel und sperrt es. Beide Tasten: Steuerung > Item Tweaks.
+- **Server:** echter Befehl `/invsee <Spieler>` mit Rechte-Check (Standard: Gamemaster) und 9x6-Fenster
+  (Rüstung, Offhand, Hotbar, Inventar), standardmäßig nur ansehen. Config: `config/itemtweaks-server.json`
+  (`enableCommand`, `commandName`, `permission`, `readOnly`, `allowSelf`). Spieler brauchen dafür keine Mod.
+
+Item Tweaks läuft jetzt auf Client UND Server (`environment: "*"`). Auf einem Dedicated Server ist nur der Server-Teil aktiv;
+alle Client-Mixins werden dort nicht geladen.

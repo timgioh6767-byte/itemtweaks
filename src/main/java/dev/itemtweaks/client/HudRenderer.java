@@ -25,6 +25,9 @@ public final class HudRenderer {
 			Theme.panel(g, tx, 6, tw, 16, 0.8f);
 			g.text(mc.font, toast, tx + 6, 10, Theme.TXT, true);
 		}
+		// Modul Spieler-Inventar: Ziel-Anzeige (unabhängig vom Item-Tweaks-HUD)
+		InvseeHud.render(g, mc);
+
 		if (!c.modEnabled || !c.hudEnabled) return;
 
 		List<String> lines = new ArrayList<>();

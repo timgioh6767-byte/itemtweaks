@@ -1,5 +1,7 @@
 {
   "key.itemtweaks.open_gui": "Open Item Tweaks",
   "key.category.itemtweaks.main": "Item Tweaks",
-  "key.itemtweaks.sort": "Sort inventory"
+  "key.itemtweaks.sort": "Sort inventory",
+  "key.itemtweaks.invsee_open": "Open nearby player's inventory",
+  "key.itemtweaks.invsee_cycle": "Cycle / lock target"
 }

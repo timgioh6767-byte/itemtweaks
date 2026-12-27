@@ -29,8 +29,12 @@ public class ItemTweaksClient implements ClientModInitializer {
 		SORT_KEY = KeyMappingHelper.registerKeyMapping(new KeyMapping(
 				"key.itemtweaks.sort", InputConstants.Type.KEYBOARD, -1, category));
 
+		// Modul Spieler-Inventar: Tasten G (Inventar öffnen) und V (Ziel wählen/sperren)
+		InvseeModule.registerKeys(category);
+
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
 			InventorySorter.tick();
+			InvseeModule.tick(mc);
 			while (SORT_KEY.consumeClick()) InventorySorter.start();
 			while (OPEN_KEY.consumeClick()) {
 				if (mc.player != null && mc.gui.screen() == null) {

@@ -1,5 +1,7 @@
 {
   "key.itemtweaks.open_gui": "Item Tweaks öffnen",
   "key.category.itemtweaks.main": "Item Tweaks",
-  "key.itemtweaks.sort": "Inventar sortieren"
+  "key.itemtweaks.sort": "Inventar sortieren",
+  "key.itemtweaks.invsee_open": "Inventar des Spielers in der Nähe öffnen",
+  "key.itemtweaks.invsee_cycle": "Nächstes Ziel wählen / sperren"
 }
